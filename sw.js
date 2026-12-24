@@ -4,7 +4,7 @@
 // cacheada y el cambio no llega al móvil. Es el error más fácil de cometer aquí, y el
 // único sitio donde se escribe la versión: la insignia de Ajustes se la pregunta al
 // service worker con postMessage('version').
-const VERSION = 'globalmanager-v12'
+const VERSION = 'globalmanager-v13'
 
 const SHELL = [
   './',
@@ -33,81 +33,51 @@ const SHELL = [
   'icons/icono-maskable-512.png'
 ]
 
+// La app solo cambia de versión cuando el usuario pulsa «Actualizar». No basta con no llamar a skipWaiting(): el navegador
+// activa solo el service worker que espera en cuanto se cierra la app. Por eso se apunta aquí la versión elegida y se sirve
+// siempre la caché de esa, aunque ya haya otra más nueva descargada.
+const MARCA = 'globalmanager-elegida'
+async function lee() { const r = await (await caches.open(MARCA)).match('elegida'); return r ? r.text() : null }
+async function elige(v) { await (await caches.open(MARCA)).put('elegida', new Response(v)) }
+async function elegida() { const v = await lee(); return v && await caches.has(v) ? v : VERSION }
+
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const c = await caches.open(VERSION)
-    // Uno a uno: si un archivo falta, addAll tira toda la instalación al suelo y la app
-    // se queda sin service worker.
-    await Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))
-    // Ojo: aquí NO se llama a skipWaiting. Si la versión nueva entrase sola, la página
-    // seguiría corriendo el JavaScript viejo con los archivos ya cambiados debajo. Espera
-    // a que el usuario pulse «Actualizar ahora», que manda el mensaje de abajo.
+    await (await caches.open(VERSION)).addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))
+    if (!await lee()) await elige(VERSION) // primera instalación
   })())
 })
 
+// Solo borra sus propias cachés: en GitHub Pages el origen se comparte con otras apps.
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    // Las cachés son de todo el origen y en GitHub Pages lo comparten las demás apps:
-    // sin mirar el prefijo, actualizar esta las dejaba a ellas sin modo sin conexión.
-    for (const k of await caches.keys()) {
-      if (k.startsWith('globalmanager-') && k !== VERSION) await caches.delete(k)
-    }
+    const v = await elegida(), deja = [MARCA, VERSION, v]
+    await Promise.all((await caches.keys()).filter(k => k.startsWith('globalmanager-') && !deja.includes(k)).map(k => caches.delete(k)))
     await self.clients.claim()
   })())
 })
 
-// Solo se cachea el armazón propio. Las listas no pasan por aquí: viven en la carpeta que
-// el usuario eligió y se leen con la File System Access API, que el service worker no ve.
+// Caché primero, y solo la de la versión elegida: lo publicado después no entra por aquí. La red queda para lo que falte.
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url)
-  if (e.request.method !== 'GET') return
-  if (url.origin !== self.location.origin) return
-
-  // La página en sí va a la red primero, con la caché de red de seguridad. Servirla desde
-  // la caché era cómodo pero dejaba la app instalada anclada a la versión vieja: hasta que
-  // no se refrescaba por detrás y se volvía a abrir, no llegaba ningún cambio. Y si el
-  // cambio era justo el que arregla las actualizaciones, no llegaba nunca.
-  if (e.request.mode === 'navigate') {
-    e.respondWith((async () => {
-      const cache = await caches.open(VERSION)
-      try {
-        const r = await fetch(e.request)
-        if (r.ok) cache.put(e.request, r.clone())
-        return r
-      } catch (err) {
-        return await cache.match(e.request, { ignoreSearch: true }) ||
-          await cache.match('index.html') ||
-          new Response('Sin conexión y sin copia local de la página.',
-            { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
-      }
-    })())
-    return
-  }
-
+  const req = e.request
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return
   e.respondWith((async () => {
-    const cache = await caches.open(VERSION)
-    const guardado = await cache.match(e.request, { ignoreSearch: true })
-    if (guardado) {
-      // El resto sí sale de la caché y se refresca por detrás: así arranca al instante.
-      fetch(e.request).then(r => { if (r.ok) cache.put(e.request, r.clone()) }).catch(() => {})
-      return guardado
-    }
+    const v = await elegida(), c = await caches.open(v), r = await c.match(req, { ignoreSearch: true })
+    if (r) return r
     try {
-      const r = await fetch(e.request)
-      if (r.ok) cache.put(e.request, r.clone())
-      return r
-    } catch (err) {
-      const inicio = await cache.match('index.html')
-      if (inicio && e.request.mode === 'navigate') return inicio
-      return new Response('Sin conexión y sin copia local de este archivo.',
-        { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
-    }
+      const n = await fetch(req)
+      if (n.ok && v === VERSION) await c.put(req, n.clone())
+      return n
+    } catch (x) { return (req.mode === 'navigate' && await c.match('index.html')) || Response.error() }
   })())
 })
 
 self.addEventListener('message', e => {
-  if (e.data === 'version' && e.ports && e.ports[0]) e.ports[0].postMessage(VERSION)
-  if (e.data === 'actualiza') self.skipWaiting()
+  const di = x => { if (e.ports[0]) e.ports[0].postMessage(x) }
+  if (e.data === 'estado') e.waitUntil(elegida().then(v => di({ activa: v, lista: VERSION })))
+  if (e.data === 'actualiza') e.waitUntil(elige(VERSION).then(() => self.skipWaiting()).then(() => di(true)))
+  // La versión que se está usando, no la última descargada
+  if (e.data === 'version') e.waitUntil(elegida().then(di))
 })
 
 /* ---------- avisos ---------- */

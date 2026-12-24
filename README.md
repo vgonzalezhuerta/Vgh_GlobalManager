@@ -44,11 +44,11 @@ pantalla de inicio*.
 La versión instalada se ve arriba a la derecha, en todas las pantallas. Al tocarla busca una
 nueva; cuando la hay se convierte en un botón **Actualizar**. Lo mismo está en
 **Ajustes → Aplicación → Buscar actualizaciones.** Si hay una versión nueva se descarga y
-queda esperando; el botón **Actualizar ahora** la aplica y recarga. La app también mira una
-vez al día al abrirse, y avisa en la pantalla de inicio cuando encuentra algo.
+queda esperando; el botón **Actualizar ahora** la aplica y recarga. La app también mira
+al abrirse y al volver a ella, y avisa en la pantalla de inicio cuando encuentra algo.
 
-La versión nueva **no entra sola** a propósito: si lo hiciera, la página seguiría corriendo
-el JavaScript viejo con los archivos ya cambiados debajo.
+La versión nueva **no entra sola** nunca, tampoco al cerrar la app: solo al pulsar el botón. Tus
+listas sí se releen solas.
 
 Si la app se queda atascada en una versión vieja, en la misma sección hay **Forzar recarga
 completa**: borra la copia guardada y el service worker y la descarga otra vez. **Tus listas
@@ -56,8 +56,8 @@ no se tocan.**
 
 > Esto es el talón de Aquiles de cualquier PWA: si una versión sale con el service worker
 > mal configurado, la app instalada puede quedarse anclada a ella sin forma de salir desde
-> dentro. Por eso la página se pide siempre a la red (con la caché solo como red de
-> seguridad para el modo sin conexión) y se comprueba si hay versión nueva en cada arranque.
+> dentro. Por eso se comprueba si hay versión nueva en cada arranque, y existe **Forzar
+> recarga completa**.
 > Desde una versión anterior a la v4, la salida es cerrar y abrir dos veces, o borrar los
 > datos del sitio en los ajustes de Chrome.
 

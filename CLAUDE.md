@@ -173,12 +173,11 @@ pull requests. Es lo que publica GitHub Pages, así que se prueba antes de subir
    entrase sola, la página seguiría corriendo el JavaScript viejo con los archivos ya
    cambiados debajo.
 
-   La **navegación va a la red primero** y solo cae a la caché si no hay conexión. Servirla
-   desde la caché era más rápido pero dejaba la app instalada anclada a la versión vieja, y
-   si el cambio pendiente era justo el que arregla las actualizaciones, no llegaba nunca.
-   El resto de archivos sí sale de la caché y se refresca por detrás. `reinstala()` en
+   **La app solo cambia de versión al pulsar «Actualizar»**, por decisión del usuario; las listas sí se
+   releen solas. Como el navegador activa solo el service worker que espera en cuanto se cierra la app,
+   `sw.js` apunta la versión elegida en la caché `globalmanager-elegida` y sirve siempre la caché de esa,
+   también la página. No volver a red primero ni refrescar la caché por detrás. `reinstala()` en
    `instalar.js` es la salida de emergencia: borra cachés y registro sin tocar IndexedDB.
-   No quitar ninguna de las dos cosas por ganar velocidad de arranque.
 2. Si añades o quitas un archivo, mételo también en `SHELL` de `sw.js`.
 3. Comprueba que el JS sigue siendo válido (`node --check`) y que no se han roto los datos
    existentes. **Prueba también sirviendo desde un subdirectorio** (`/Vgh_GlobalManager/`),

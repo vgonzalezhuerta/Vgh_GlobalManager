@@ -180,7 +180,7 @@ async function arranca () {
 
   if ('serviceWorker' in navigator) {
     try {
-      const reg = await navigator.serviceWorker.register('sw.js')
+      const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       vigilaActualizaciones(reg)
       pintaVersion()
       // Comprobar en cada arranque. reg.update() solo vuelve a pedir el sw.js —unos pocos
@@ -209,7 +209,10 @@ async function arranca () {
 
   // Al volver a la app, MindMap puede haber cambiado las listas.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && hayCarpeta()) sincroniza(false)
+    if (document.visibilityState !== 'visible') return
+    if (hayCarpeta()) sincroniza(false)
+    // Solo la busca y la ofrece: instalarla es cosa del usuario.
+    if (regSW && navigator.onLine) regSW.update().catch(() => {})
   })
 }
 

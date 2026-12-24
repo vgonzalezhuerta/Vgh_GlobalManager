@@ -107,6 +107,18 @@ function vigilaActualizaciones (reg) {
   // lo que trajera el acceso directo o el compartir.
   const habiaControlador = !!navigator.serviceWorker.controller
   if (reg.waiting && habiaControlador) hayNueva = true
+  // Con la app cerrada, el navegador puede activar solo la versión descargada. El service
+  // worker sigue sirviendo la elegida, y aquí se vuelve a ofrecer la nueva.
+  else if (habiaControlador) {
+    const c = new MessageChannel()
+    c.port1.onmessage = e => {
+      if (e.data.activa === e.data.lista) return
+      hayNueva = true
+      pintaInsignia()
+      repinta()
+    }
+    navigator.serviceWorker.controller.postMessage('estado', [c.port2])
+  }
   reg.addEventListener('updatefound', () => {
     const nuevo = reg.installing
     if (!nuevo) return
@@ -161,8 +173,13 @@ async function buscaActualizacion () {
 async function aplicaActualizacion () {
   const reg = await registro()
   const esperando = reg && reg.waiting
-  if (!esperando) { recargando = true; location.reload(); return }
   status('Actualizando…')
+  if (!esperando) {
+    const c = new MessageChannel()
+    c.port1.onmessage = () => { recargando = true; location.reload() }
+    navigator.serviceWorker.controller.postMessage('actualiza', [c.port2])
+    return
+  }
   esperando.postMessage('actualiza')
   // Si el cambio de controlador no llega, se recarga igual pasados unos segundos.
   setTimeout(() => { if (!recargando) { recargando = true; location.reload() } }, 4000)
