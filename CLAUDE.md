@@ -187,10 +187,13 @@ No prometer en la interfaz avisos que el navegador no puede dar.
 
 ## Al terminar cualquier cambio
 
+**Se trabaja siempre en `main`**, por decisión del usuario: commit y push ahí, sin ramas ni
+pull requests. Es lo que publica GitHub Pages, así que se prueba antes de subir.
+
 1. **Sube `VERSION` en `sw.js`** (`globalmanager-vN` → `vN+1`). Sin eso la app instalada
    sigue sirviendo la versión cacheada y el cambio no llega. Es el error más fácil de
-   cometer aquí. Ese número es el único que se escribe: la insignia de Ajustes se lo
-   pregunta al service worker con `postMessage('version')`.
+   cometer aquí. Ese número es el único que se escribe: la insignia de la cabecera y la de Ajustes
+   se lo preguntan al service worker con `postMessage('version')`.
 
    El service worker **no llama a `skipWaiting()` al instalarse**: la versión nueva espera
    a que el usuario pulse «Actualizar ahora», que le manda el mensaje `'actualiza'`. Si

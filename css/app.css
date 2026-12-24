@@ -63,6 +63,14 @@ header .sub { display: block; font-size: .72rem; font-weight: 400; color: var(--
 }
 .icono:active { background: var(--papel2); }
 
+/* Insignia de versión: busca actualizaciones y, si hay una, se enciende y la aplica. */
+.ver {
+  flex: 0 0 auto; min-height: 32px; padding: 0 9px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--borde); background: var(--papel); color: var(--tinta2);
+  font: 600 .72rem ui-monospace, 'Roboto Mono', Menlo, Consolas, monospace;
+}
+.ver.nueva { background: var(--acento); border-color: transparent; color: var(--acento-txt); }
+
 #sync { font-size: .7rem; width: auto; flex: 0 0 auto; padding: 0 8px; border-radius: 999px; }
 #sync::before { content: '○'; font-size: 1rem; }
 #sync[data-estado=ok]::before { content: '●'; color: var(--acento); }

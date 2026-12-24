@@ -43,6 +43,8 @@ pantalla de inicio*.
 
 ### 2b. Buscar actualizaciones
 
+La versión instalada se ve arriba a la derecha, en todas las pantallas. Al tocarla busca una
+nueva; cuando la hay se convierte en un botón **Actualizar**. Lo mismo está en
 **Ajustes → Aplicación → Buscar actualizaciones.** Si hay una versión nueva se descarga y
 queda esperando; el botón **Actualizar ahora** la aplica y recarga. La app también mira una
 vez al día al abrirse, y avisa en la pantalla de inicio cuando encuentra algo.

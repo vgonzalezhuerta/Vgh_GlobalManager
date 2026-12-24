@@ -79,6 +79,7 @@ function dibuja () {
     status('Error al dibujar la pantalla: ' + e.message, true)
   }
   $('#fab').hidden = !p.fab
+  pintaInsignia()
   $('main').scrollTop = p.scroll || 0
 
   if (foco) {
@@ -163,6 +164,7 @@ async function arranca () {
   $('#atras').onclick = atras
   $('#sync').onclick = () => sincroniza(true)
   $('#status').onclick = limpiaStatus
+  $('#ver').onclick = () => { if (hayNueva) aplicaActualizacion(); else buscaActualizacion() }
   $$('nav.barra button').forEach(b => { b.onclick = () => veRaiz(b.dataset.ir) })
   $('#fab').onclick = () => { const f = actual(); if (f.fab) f.fab() }
 
@@ -214,10 +216,26 @@ async function arranca () {
   })
 }
 
+let versionSW = ''
+
+function pintaInsignia () {
+  const b = $('#ver')
+  b.hidden = !versionSW && !hayNueva
+  b.classList.toggle('nueva', hayNueva)
+  b.textContent = hayNueva ? 'Actualizar' : versionSW.replace('globalmanager-', '')
+  b.title = hayNueva ? 'Hay una versión nueva: toca para aplicarla' : 'Versión instalada: toca para buscar una nueva'
+  b.setAttribute('aria-label', b.textContent + '. ' + b.title)
+}
+
 function pintaVersion () {
   if (!navigator.serviceWorker.controller) return
   const c = new MessageChannel()
-  c.port1.onmessage = e => { const el = $('#version'); if (el) el.textContent = e.data }
+  c.port1.onmessage = e => {
+    versionSW = e.data
+    pintaInsignia()
+    const el = $('#version')
+    if (el) el.textContent = e.data
+  }
   navigator.serviceWorker.controller.postMessage('version', [c.port2])
 }
 

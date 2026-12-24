@@ -114,12 +114,14 @@ function vigilaActualizaciones (reg) {
       // Sin controlador es la primera instalación, no una actualización.
       if (nuevo.state === 'installed' && navigator.serviceWorker.controller) {
         hayNueva = true
-        status('Hay una versión nueva. Actualiza desde Ajustes.')
+        status('Hay una versión nueva. Toca «Actualizar», arriba.')
         if (typeof repinta === 'function') repinta()
       }
     })
   })
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // En la primera visita la versión no se sabe hasta que hay alguien a quien preguntar.
+    if (!habiaControlador) pintaVersion()
     if (recargando || !habiaControlador) return
     recargando = true
     location.reload()
@@ -148,6 +150,7 @@ async function buscaActualizacion () {
   // update() vuelve en cuanto ha preguntado; instalar la nueva tarda un poco más.
   for (let i = 0; i < 12 && !reg.waiting && !hayNueva; i++) await new Promise(r => setTimeout(r, 250))
   if (reg.waiting || hayNueva) { hayNueva = true; status('Hay una versión nueva lista para aplicar.') }
+  else if (reg.installing) status('Hay una versión nueva descargándose. Te aviso cuando esté lista.')
   else status('Ya tienes la última versión.')
   localStorage.setItem('gm_buscada', String(ahora()))
   if (typeof repinta === 'function') repinta()
