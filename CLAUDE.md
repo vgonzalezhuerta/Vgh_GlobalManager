@@ -33,6 +33,8 @@ ninguna:
    sustituir por subida de archivos ni por almacenamiento del navegador. Las listas no se
    suben a ningún sitio ni a este repositorio, que es público.
 6. **Español en toda la interfaz**, incluidos los mensajes de error.
+7. **No relajar la `Content-Security-Policy`** de `index.html`: solo deja conectar con el propio
+   sitio. Nada de scripts en línea (`onclick="…"`) ni recursos de otros servidores.
 
 ## Arquitectura
 
