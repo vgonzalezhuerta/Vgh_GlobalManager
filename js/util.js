@@ -63,13 +63,20 @@ function debounce (fn, ms) {
 }
 
 let statusT
-function status (msg, error) {
+// `accion` = { texto, fn } añade un botón al aviso y lo deja más tiempo.
+function status (msg, error, accion) {
   const el = $('#status')
   if (!el) return
   el.textContent = msg
-  el.className = 'status visible' + (error ? ' error' : '')
+  el.className = 'status visible' + (error ? ' error' : '') + (accion ? ' accion' : '')
+  if (accion) {
+    const b = document.createElement('button')
+    b.textContent = accion.texto
+    b.onclick = accion.fn
+    el.append(b)
+  }
   clearTimeout(statusT)
-  if (!error) statusT = setTimeout(() => { el.className = 'status' }, 3200)
+  if (!error) statusT = setTimeout(() => { el.className = 'status' }, accion ? 8000 : 3200)
 }
 
 const limpiaStatus = () => { const el = $('#status'); if (el) el.className = 'status' }

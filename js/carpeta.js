@@ -183,6 +183,9 @@ async function escribeBlob (dir, nombre, datos) {
   return (await fh.getFile()).lastModified
 }
 
+// Lo que ha escrito el último `guarda()`, para poder deshacerlo.
+let cambios = []
+
 // `fn` recibe el texto recién leído del disco, no el de la copia, y devuelve el nuevo.
 // `crea`: false exige que exista, 'si falta' lo crea vacío y 'nueva' exige que no exista.
 async function escribeLista (ruta, fn, crea = false) {
@@ -200,26 +203,113 @@ async function escribeLista (ruta, fn, crea = false) {
   const texto = fn(antes || '')
   let a = LISTAS.archivos.find(x => x.ruta === ruta)
   if (!a) { a = { ruta }; LISTAS.archivos.push(a); ordena() }
-  if (texto !== antes) a.mtime = await escribeBlob(dir, nombre, texto)
+  if (texto !== antes) {
+    a.mtime = await escribeBlob(dir, nombre, texto)
+    if (antes !== null) cambios.push({ ruta, antes, despues: texto })
+  }
   a.texto = texto
   a.md = leeMd(texto, ruta)
   await guardaCopia()
 }
 
-// Todo cambio que pide el usuario pasa por aquí. Devuelve si se ha guardado.
+// Todo cambio que pide el usuario pasa por aquí. Devuelve los cambios hechos, o false.
 async function guarda (fn) {
   if (!await reconecta(true)) {
     status(dormida ? 'Sin permiso sobre la carpeta de listas no se puede guardar.' : 'Elige antes la carpeta de listas.', true)
     return false
   }
   try {
-    await enSerie(fn)
+    const hechos = await enSerie(async () => { cambios = []; await fn(); return cambios })
     pintaSync('ok')
-    return true
+    return hechos
   } catch (e) {
     if (e instanceof ListaCambiada) await sincroniza(false)
     status(e instanceof ListaCambiada ? e.message : 'No se pudo guardar: ' + e.message, true)
     return false
+  }
+}
+
+// La acción «Deshacer» de un aviso. Si el archivo ya no está como lo dejó el cambio, no se toca.
+const deshaz = hechos => ({
+  texto: 'Deshacer',
+  fn: async () => {
+    const ok = await guarda(async () => {
+      for (const c of hechos.slice().reverse()) {
+        await escribeLista(c.ruta, disco => {
+          if (disco !== c.despues) throw new ListaCambiada('La lista ha cambiado después y ya no se puede deshacer.')
+          return c.antes
+        })
+      }
+    })
+    if (ok) status('Deshecho.')
+    repinta()
+  }
+})
+
+/* ---------- renombrar y borrar listas ---------- */
+
+async function quitaArchivo (ruta) {
+  const partes = ruta.split('/')
+  const nombre = partes.pop()
+  await (await dirDe(partes)).removeEntry(nombre)
+  LISTAS.archivos = LISTAS.archivos.filter(a => a.ruta !== ruta)
+  await guardaCopia()
+}
+
+const sinMd = r => r.replace(/\.md$/i, '')
+
+// En Android no hay forma fiable de renombrar un archivo: se escribe el nuevo y se quita el
+// viejo, en ese orden. Llamar desde dentro de `guarda()`.
+async function renombraLista (ruta, nueva) {
+  let texto
+  await escribeLista(ruta, x => { texto = x; return x })
+  const unica = !LISTAS.archivos.some(a => a.ruta !== ruta && nombreLista(a.ruta).toLowerCase() === nombreLista(ruta).toLowerCase())
+  const final = retitula(texto, nombreLista(ruta), nombreLista(nueva))
+  if (ruta.toLowerCase() === nueva.toLowerCase()) {
+    // Android y Windows no distinguen mayúsculas: «casa» y «Casa» son el mismo archivo.
+    const tmp = sinMd(nueva) + ' (renombrando).md'
+    await escribeLista(tmp, () => final, 'nueva')
+    await quitaArchivo(ruta)
+    await escribeLista(nueva, () => final, 'nueva')
+    await quitaArchivo(tmp)
+  } else {
+    await escribeLista(nueva, () => final, 'nueva')
+    await quitaArchivo(ruta)
+  }
+  for (const a of LISTAS.archivos.slice()) {
+    // Con otra lista del mismo nombre, `[[Nombre]]` a secas podría ser la otra.
+    const cambia = x => unica ? cambiaEnlaces(x, sinMd(ruta), sinMd(nueva)) : x
+    if (cambia(a.texto) !== a.texto) await escribeLista(a.ruta, cambia)
+  }
+}
+
+// Como MindMap, borrar es mover a papelera/. Devuelve cómo deshacerlo.
+async function borraLista (ruta) {
+  let texto
+  let copia
+  const ok = await guarda(async () => {
+    await escribeLista(ruta, x => { texto = x; return x })
+    const partes = ['papelera', ...ruta.split('/')]
+    const nombre = partes.pop()
+    const dir = await dirDe(partes, true)
+    let n = nombre
+    for (let i = 2; ; i++) {
+      try { await dir.getFileHandle(n) } catch (e) { if (e.name === 'NotFoundError') break; throw e }
+      n = `${sinMd(nombre)} ${i}.md`
+    }
+    await escribeBlob(dir, n, texto)
+    copia = { dir, n }
+    await quitaArchivo(ruta)
+  })
+  return ok && {
+    texto: 'Deshacer',
+    fn: async () => {
+      if (await guarda(async () => {
+        await escribeLista(ruta, () => texto, 'nueva')
+        await copia.dir.removeEntry(copia.n)
+      })) status('Lista recuperada.')
+      repinta()
+    }
   }
 }
 

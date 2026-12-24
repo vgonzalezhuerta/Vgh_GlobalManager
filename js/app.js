@@ -100,7 +100,7 @@ function dibuja () {
 // Cada pantalla decide qué hace el botón flotante; si no pone nada, no se ve.
 const ponFab = fn => { actual().fab = fn }
 
-const repinta = () => { if (FIJAS.has(actual().nombre)) pintaInsignia(); else dibuja() }
+const repinta = () => { if (arrastrando || FIJAS.has(actual().nombre)) pintaInsignia(); else dibuja() }
 
 function cabecera (titulo, sub, acciones = '') {
   $('#titulo').innerHTML = esc(titulo) + (sub ? `<span class="sub">${esc(sub)}</span>` : '')

@@ -52,7 +52,8 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
 - **`instalar.js`** — instalación, diagnóstico y ciclo de actualización.
 - **`app.js`** — pila de navegación, botón atrás, arranque y errores globales.
 - **`views/`** — `comun.js` (fila de tarea y caja de apuntar), `home.js`, `listas.js` (índice, una
-  lista, su texto y crearla), `tarea.js` (ficha y completar), `buscar.js`, `ajustes.js`.
+  lista, su texto, crear/renombrar/borrar listas y secciones), `arrastre.js` (mover tareas),
+  `tarea.js` (ficha y completar), `buscar.js`, `ajustes.js`.
 
 ### Leer y escribir
 
@@ -61,6 +62,12 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
 - `fn` recibe el texto **recién leído del disco**, porque MindMap puede haberlo cambiado.
   `localiza()` busca la tarea por línea y texto; si no hay una coincidencia sin dudas lanza
   `ListaCambiada`, no se escribe nada y se relee.
+- Solo hay tres niveles: **lista (archivo), sección (cualquier encabezado) y tarea**. Una sección
+  acaba en el siguiente encabezado, sea del nivel que sea. Plegarla es estado del dispositivo
+  (`gm_plegadas`), no de la nota.
+- `guarda()` devuelve los cambios; con `deshaz(cambios)` se pone «Deshacer» en el aviso. Todo lo que
+  borre o mueva debe ofrecerlo. Borrar una lista la mueve a `papelera/`, como MindMap.
+- Durante un arrastre `repinta()` no hace nada: cambiar el DOM cortaría el gesto.
 - Al mover entre listas se escribe primero el destino: si falla a medias queda repetida, no perdida.
 - El navegador puede pedir otra vez el permiso, y eso **exige un gesto del usuario**: al arrancar
   solo se consulta y reconectar es un botón. Mientras, se ve la copia, y lo apuntado o compartido

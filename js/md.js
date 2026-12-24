@@ -80,7 +80,7 @@ function leeMd (texto, ruta = '') {
     if (c) { cerca = c[1]; continue }
     const h = RE_TITULO.exec(L[i])
     if (h) {
-      const s = { linea: i, nivel: h[1].length, nombre: limpiaMd(h[2]) }
+      const s = { linea: i, nivel: h[1].length, nombre: limpiaMd(h[2]), crudoNombre: h[2] }
       if (s.nivel === 1 && !md.titulo && !md.secciones.length && !md.tareas.length) md.titulo = s
       else { md.secciones.push(s); sec = s }
       continue
@@ -147,17 +147,21 @@ function montaTarea (d, prefijo, hecha, eol) {
     .map(l => l + eol)
 }
 
-function insertaTarea (texto, sec, d, hecha = false) {
+// Mete líneas ya montadas (sin salto) antes de una tarea o, sin ella, al final del apartado.
+function meteLineas (texto, sec, antes, lineas) {
   const md = leeMd(texto)
   const { L, eol } = md
-  const s = localizaSeccion(md, sec)
-  const cab = s || md.titulo
+  const nuevas = lineas.map(l => l + eol)
+  if (antes) {
+    L.splice(localiza(md, antes).linea, 0, ...nuevas)
+    return L.join('\n')
+  }
+  const cab = localizaSeccion(md, sec) || md.titulo
   const ini = cab ? cab.linea + 1 : md.inicio
   const sig = md.secciones.find(x => x.linea >= ini)
   const fin = sig ? sig.linea : L.length
   let en = fin
   while (en > ini && !L[en - 1].trim()) en--
-  const nuevas = montaTarea(d, '- [', hecha, eol)
   // Entre el título y la primera tarea, una línea en blanco: la que haya o una nueva.
   if (en === ini && cab) { if (en + 1 < fin) en++; else nuevas.unshift(eol) }
   // Sin línea en blanco detrás, el título siguiente queda pegado a la tarea.
@@ -167,12 +171,86 @@ function insertaTarea (texto, sec, d, hecha = false) {
   return L.join('\n')
 }
 
-function quitaTarea (texto, ref) {
+const insertaTarea = (texto, sec, d, hecha = false) =>
+  meteLineas(texto, sec, null, montaTarea(d, '- [', hecha, ''))
+
+// Quita líneas sin dejar dos en blanco seguidas donde estaban. Devuelve cuántas ha quitado.
+function quitaLineas (L, desde, hasta) {
+  let n = hasta - desde
+  L.splice(desde, n)
+  if (desde > 0 && desde < L.length && !L[desde].trim() && !L[desde - 1].trim()) { L.splice(desde, 1); n++ }
+  return n
+}
+
+// Las líneas de la tarea tal cual, con lo que tiene debajo y sin su sangría: una subtarea
+// que se saca de su sitio pasa a ser una tarea normal.
+function cortaTarea (texto, ref) {
   const { L, tareas } = leeMd(texto)
   const t = localiza({ tareas }, ref)
-  L.splice(t.linea, t.fin - t.linea)
+  const margen = /^\s*/.exec(t.crudo)[0].length
+  const lineas = L.slice(t.linea, t.fin).map(l =>
+    l.replace(/\r$/, '').slice(Math.min(margen, /^\s*/.exec(l)[0].length)))
+  const quitadas = quitaLineas(L, t.linea, t.fin)
+  return { texto: L.join('\n'), lineas, t, quitadas }
+}
+
+const quitaTarea = (texto, ref) => cortaTarea(texto, ref).texto
+
+function mueveTarea (texto, ref, sec, antes) {
+  const md = leeMd(texto)
+  const s = localizaSeccion(md, sec)
+  const a = antes && localiza(md, antes)
+  const c = cortaTarea(texto, ref)
+  if (a && a.linea >= c.t.linea && a.linea < c.t.fin) return texto
+  const baja = x => x && Object.assign({}, x, { linea: x.linea > c.t.linea ? x.linea - c.quitadas : x.linea })
+  return meteLineas(c.texto, baja(s), baja(a), c.lineas)
+}
+
+/* ---------- apartados ---------- */
+
+const limpiaSeccion = s => s.replace(/\s+/g, ' ').replace(/^[# ]+|[# ]+$/g, '')
+
+function nuevaSeccion (texto, nombre) {
+  const { eol } = leeMd(texto)
+  const t = texto.trimEnd()
+  return (t ? t + eol + '\n' + eol + '\n' : '') + '## ' + nombre + eol + '\n'
+}
+
+function renombraSeccion (texto, sec, nombre) {
+  const md = leeMd(texto)
+  const s = localizaSeccion(md, sec)
+  md.L[s.linea] = '#'.repeat(s.nivel) + ' ' + nombre + (md.L[s.linea].endsWith('\r') ? '\r' : '')
+  return md.L.join('\n')
+}
+
+// El apartado llega hasta el siguiente título, sea del nivel que sea: aquí no hay más
+// niveles que lista, apartado y tarea.
+function borraSeccion (texto, sec) {
+  const md = leeMd(texto)
+  const s = localizaSeccion(md, sec)
+  const sig = md.secciones.find(x => x.linea > s.linea)
+  quitaLineas(md.L, s.linea, sig ? sig.linea : md.L.length)
+  return sig ? md.L.join('\n') : md.L.join('\n').trimEnd() + md.eol + '\n'
+}
+
+/* ---------- nombre de la lista ---------- */
+
+function retitula (texto, viejo, nuevo) {
+  const { L, titulo } = leeMd(texto)
+  if (!titulo || titulo.nombre !== viejo) return texto
+  L[titulo.linea] = '# ' + nuevo + (L[titulo.linea].endsWith('\r') ? '\r' : '')
   return L.join('\n')
 }
+
+// `[[Lista]]`, `[[Lista|otro texto]]`, `[[Lista#Apartado]]` y `[[Carpeta/Lista]]`.
+function cambiaEnlaces (texto, viejo, nuevo) {
+  const base = r => r.split('/').pop()
+  const igual = (a, b) => a.trim().normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase()
+  return texto.replace(/\[\[([^\]|#\n]+)(?=[\]|#])/g, (todo, dest) =>
+    igual(dest, base(viejo)) ? '[[' + base(nuevo) : igual(dest, viejo) ? '[[' + nuevo : todo)
+}
+
+/* ---------- editar una tarea ---------- */
 
 function editaTarea (texto, ref, d) {
   const md = leeMd(texto)

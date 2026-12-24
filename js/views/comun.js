@@ -25,7 +25,8 @@ function etiquetas (t) {
 function filaTarea (t, opts = {}) {
   const et = etiquetas(t)
   const id = esc(idDe(t))
-  return `<div class="fila ${t.hecha ? 'hecha' : ''} ${opts.sub ? 'sub' : ''}" data-tarea="${id}" role="button" tabindex="0">
+  return `<div class="fila ${t.hecha ? 'hecha' : ''} ${opts.grupo != null ? 'sub' : ''}" data-tarea="${id}" data-linea="${t.linea}"
+    ${opts.grupo != null ? `data-grupo="${opts.grupo}"` : ''} role="button" tabindex="0">
     <button class="check" data-check="${id}" role="checkbox" aria-checked="${t.hecha}"
       aria-pressed="${t.hecha}" aria-label="Completar: ${esc(t.title)}">✓</button>
     <span class="cuerpo">
@@ -34,6 +35,7 @@ function filaTarea (t, opts = {}) {
       ${et ? `<span class="meta">${et}</span>` : ''}
       ${opts.detalle && t.detalle ? `<span class="detalle">${esc(limpiaMd(t.detalle))}</span>` : ''}
     </span>
+    ${opts.asa ? '<span class="asa" data-asa title="Arrastrar" aria-hidden="true">⠿</span>' : ''}
   </div>`
 }
 

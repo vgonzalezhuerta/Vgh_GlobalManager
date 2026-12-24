@@ -4,7 +4,7 @@
 const destinos = () => LISTAS.archivos.flatMap(a => [{ ruta: a.ruta, sec: null, nombre: a.ruta.replace(/\.md$/i, '') }]
   .concat(a.md.secciones.map(s => ({ ruta: a.ruta, sec: s, nombre: ' '.repeat((s.nivel - 1) * 3) + s.nombre }))))
 
-// `arg.id` edita una tarea; sin él se crea una en `arg.ruta`.
+// `arg.id` edita una tarea; sin él se crea una en `arg.ruta`, y en `arg.sec` si viene.
 registra('tarea', arg => {
   const t = arg.id ? tareaDe(arg.id) : null
   if (arg.id && !t) { status('Esa tarea ya no está en la lista.', true); atras(); return }
@@ -12,7 +12,7 @@ registra('tarea', arg => {
   const ds = destinos()
   const ruta = t ? t.ruta : arg.ruta || rutaEntrada()
   if (!ds.some(d => d.ruta === ruta)) ds.unshift({ ruta, sec: null, nombre: nombreLista(ruta) })
-  const aqui = ds.findIndex(d => d.ruta === ruta && (d.sec ? d.sec.linea : null) === (t ? t.seccionLinea : null))
+  const aqui = ds.findIndex(d => d.ruta === ruta && (d.sec ? d.sec.linea : null) === (t ? t.seccionLinea : arg.sec ? arg.sec.linea : null))
   const pris = [['', 'normal'], ['🔼', 'alta'], ['⏫', 'urgente']]
   if (v.pri && !pris.some(p => p[0] === v.pri)) pris.push([v.pri, v.pri])
   const r = v.repeat || { n: 1, unit: '', from: 'due' }
@@ -22,7 +22,7 @@ registra('tarea', arg => {
   cabecera(t ? 'Tarea' : 'Nueva tarea', t ? rutaDe(t) : '')
   pinta(`
     <label class="campo"><span>Tarea</span><input id="t-tit" autocomplete="off" value="${esc(v.crudoTitulo)}"></label>
-    <label class="campo"><span>Lista</span><select id="t-dest">${ds.map((d, i) =>
+    <label class="campo"><span>Lista y sección</span><select id="t-dest">${ds.map((d, i) =>
       `<option value="${i}" ${i === aqui ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select></label>
     <div class="dos">
       <label class="campo"><span>Fecha</span><input id="t-due" type="date" value="${esc(v.due || '')}"></label>
@@ -88,7 +88,8 @@ registra('tarea', arg => {
   }
   $('#t-borrar').onclick = async () => {
     if (!confirm(`¿Borrar «${t.title}»${t.bloque ? ' y todo lo que tiene debajo' : ''}?`)) return
-    if (await guarda(() => escribeLista(t.ruta, x => quitaTarea(x, t)))) { status('Tarea borrada.'); atras() }
+    const c = await guarda(() => escribeLista(t.ruta, x => quitaTarea(x, t)))
+    if (c) { status('Tarea borrada.', false, deshaz(c)); atras() }
   }
   const cal = $('#t-cal')
   if (cal) {

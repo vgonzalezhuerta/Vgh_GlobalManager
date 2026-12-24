@@ -84,12 +84,15 @@ seguridad, otro programa tiene que sincronizar o copiar esa carpeta.
 
 - **Hoy** — caja para apuntar deprisa (va a `Entrada.md`), tus otras apps, lo vencido, lo de hoy, los
   próximos 14 días y cuánto queda en cada lista.
-- **Listas** — todas las listas de la carpeta. Dentro de una: marcar, añadir, tocar una tarea para
-  editarla o moverla, y ✏️ para cambiar el texto entero. Si una lista usa guiones normales, un botón
-  les pone casilla.
+- **Listas** — todas las de la carpeta, con tres niveles: lista, sección y tarea. Se crean, cambian y
+  borran las tres: ✏️ junto al nombre de la lista o de la sección, y tocando la tarea. Las secciones se
+  pliegan tocando su nombre. Si una lista usa guiones normales, un botón les pone casilla.
+- **Mover tareas** — arrástralas del asa ⠿ a otro sitio u otra sección. Suéltala en la franja de abajo
+  para llevarla a otra lista.
 - **Buscar** — en tareas, detalles e historial de todas las listas.
 
-Renombrar o borrar una lista se hace en MindMap, que corrige los enlaces de las demás notas.
+Al renombrar una lista se corrigen los enlaces `[[…]]` de las demás listas de la carpeta; si la enlazas
+desde notas de fuera, renómbrala en MindMap. Una lista borrada pasa a la subcarpeta `papelera/`.
 
 Las fechas, repeticiones y prioridades se escriben en la propia línea, y el historial debajo:
 
