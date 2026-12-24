@@ -1,12 +1,10 @@
 # GlobalManager
 
-App instalable en el móvil para llevar tareas, mantenimientos, regalos y compras.
-Sin backend y sin build: es HTML, CSS y JavaScript servidos tal cual. Los datos viven en una
-carpeta de **tu** Google Drive y los recordatorios se crean en **tu** Google Calendar, sin
-claves de API ni proyecto de Google Cloud.
+Tus listas de tareas de **MindMap**, a mano: verlas, editarlas, crear otras y saber qué toca hoy.
+Y los enlaces a tus otras apps. Sin backend y sin build: HTML, CSS y JavaScript servidos tal cual.
 
-Tres niveles de organización — **área → proyecto → módulo** — y las tareas pueden colgar
-de cualquiera de ellos: un área puede tener tareas directamente, sin proyectos ni módulos.
+**La única fuente de verdad es la carpeta de listas de MindMap.** Cada lista es un archivo `.md`
+en ella. La app no guarda tareas por su cuenta: lo que cambies aquí lo ves allí, y al revés.
 
 ---
 
@@ -53,8 +51,8 @@ La versión nueva **no entra sola** a propósito: si lo hiciera, la página segu
 el JavaScript viejo con los archivos ya cambiados debajo.
 
 Si la app se queda atascada en una versión vieja, en la misma sección hay **Forzar recarga
-completa**: borra la copia guardada y el service worker y la descarga otra vez. **Tus datos
-no se tocan** — siguen en la carpeta de Drive y en el dispositivo.
+completa**: borra la copia guardada y el service worker y la descarga otra vez. **Tus listas
+no se tocan.**
 
 > Esto es el talón de Aquiles de cualquier PWA: si una versión sale con el service worker
 > mal configurado, la app instalada puede quedarse anclada a ella sin forma de salir desde
@@ -63,62 +61,45 @@ no se tocan** — siguen en la carpeta de Drive y en el dispositivo.
 > Desde una versión anterior a la v4, la salida es cerrar y abrir dos veces, o borrar los
 > datos del sitio en los ajustes de Chrome.
 
-### 3. Elegir la carpeta
+### 3. Elegir la carpeta de listas
 
-**Ajustes → Elegir carpeta.** Elige una carpeta dentro de tu Google Drive:
-
-- **Android**: la carpeta de Drive que monta el proveedor de archivos del sistema.
-- **Windows**: la misma carpeta dentro de la unidad de Google Drive para escritorio.
-
-La app crea ahí un `global.json` y guarda las fotos al lado. **Quien sincroniza es Google
-Drive, no la app**: ella solo lee y escribe archivos en una carpeta. Es el mismo mecanismo
-que ya usa Bitácora.
-
-Elige la **misma carpeta** en el móvil y en el PC y los dos verán lo mismo.
+En **Hoy**, pulsa **Elegir carpeta de listas** y selecciona la misma que usas en MindMap.
 
 > De vez en cuando el navegador vuelve a pedir permiso sobre la carpeta —normal después de
-> cerrarlo y abrirlo—. La pantalla de inicio enseña un botón para reconectarla; no se
-> pierde nada.
+> cerrarlo y abrirlo—. La pantalla de inicio enseña un botón para reconectarla. Mientras, ves la
+> última lectura, y lo que apuntes espera y se escribe al reconectar.
+
+**Si vienes de una versión anterior**, sale además **Pasarlas a mis listas**: crea una lista por
+cada área, con sus proyectos como apartados, sin tocar las que ya tengas. El `global.json` de
+Google Drive se queda como estaba. Hazlo en un solo dispositivo si la carpeta es la misma.
+
+### 4. Copias y otros dispositivos
+
+La app no sube las listas a ningún sitio. Para tenerlas en el PC y en el móvil, o una copia de
+seguridad, otro programa tiene que sincronizar o copiar esa carpeta.
 
 ---
 
-## Apuntar deprisa y clasificar después
+## Usar
 
-En la pantalla **Hoy**, arriba del todo, hay una caja: escribes y pulsas Enter. La tarea cae
-en la **Entrada**, sin área ni fecha ni nada más. El foco se queda ahí, así que puedes
-soltar varias seguidas sin tocar nada.
+- **Hoy** — caja para apuntar deprisa (va a `Entrada.md`), tus otras apps, lo vencido, lo de hoy, los
+  próximos 14 días y cuánto queda en cada lista.
+- **Listas** — todas las listas de la carpeta. Dentro de una: marcar, añadir, tocar una tarea para
+  editarla o moverla, y ✏️ para cambiar el texto entero. Si una lista usa guiones normales, un botón
+  les pone casilla.
+- **Buscar** — en tareas, detalles e historial de todas las listas.
 
-Cuando tengas un rato, **Entrada → 📥** en cualquier tarea abre la lista de destinos —áreas,
-proyectos y módulos, con la sangría dibujando el árbol— y de un toque queda colocada. Con el
-botón **☑** de la cabecera entras en modo selección: marcas varias, *Todas* si quieres, y las
-mueves todas juntas.
+Renombrar o borrar una lista se hace en MindMap, que corrige los enlaces de las demás notas.
 
-Mover no cambia nada más: ni la fecha, ni la periodicidad, ni el historial, ni el
-recordatorio que ya hubieras creado.
-
-También puedes editar cualquier tarea y elegir *📥 Entrada · sin clasificar* como área, para
-devolverla a la bandeja.
-
----
-
-## Tus otras apps y tus listas de MindMap
-
-En **Hoy**, bajo la caja de apuntar, están los enlaces a tus otras apps. La lista se cambia en
-`APPS`, dentro de `js/config.js`.
-
-La pestaña **Listas** lee la carpeta de listas que usas en MindMap y junta todo lo que está sin
-marcar, nota por nota. Se elige una vez, en la propia pestaña o en Ajustes, y es aparte de la
-carpeta de datos. Las tareas se escriben en MindMap así:
+Las fechas, repeticiones y prioridades se escriben en la propia línea, y el historial debajo:
 
 ```markdown
-# Casa
-- [ ] Cambiar el filtro
-- [x] Esto ya está hecho y no sale
+- [ ] Purgar los radiadores 🔼 📅 2027-03-03 🔁 cada 6 meses desde que se hace
+  - ✅ 2026-09-03 Cambiada la junta
 ```
 
-Marcar una casilla la marca en el archivo, y MindMap la verá hecha. Las notas sin casillas se
-cuentan al final, para que no parezca que faltan. Estas listas **no se copian a Google Drive**:
-cada dispositivo lee su propia carpeta.
+El formato completo está en [`FORMATO-datos.md`](FORMATO-datos.md). Los enlaces a las otras apps se
+cambian en `APPS`, dentro de `js/config.js`.
 
 ---
 
@@ -136,8 +117,8 @@ ya en la caja de captura.
 > **Si no aparecen:** Android graba los accesos directos dentro del WebAPK —el paquete que
 > Chrome genera— **al instalar la app, no al actualizarla**. Si la instalaste antes de que
 > existieran, el paquete instalado sigue sin ellos. Chrome acaba regenerándolo solo, pero
-> tarda un día o más; **desinstalar y volver a instalar** lo arregla al momento. Los datos no
-> se pierden: están en la carpeta de Drive y en el navegador, no en la app.
+> tarda un día o más; **desinstalar y volver a instalar** lo arregla al momento. Las listas no
+> se pierden: están en su carpeta, no en la app.
 >
 > El diagnóstico de Ajustes tiene dos líneas para comprobarlo: *Abierta como app instalada*
 > (si dice «pestaña del navegador», lo que tienes es un acceso directo antiguo de tipo
@@ -157,18 +138,18 @@ hay API de navegador equivalente. Así que la app hace lo que sí puede, que par
 diario cunde igual:
 
 - **Añadir a Google Calendar** en la ficha de la tarea. Abre Google Calendar con el evento
-  ya montado —título, fecha, hora, descripción, datos de referencia y, si toca, la
+  ya montado —título, fecha, hora, detalles y, si toca, la
   repetición— y tú lo guardas de un toque. En Android lo recoge la app de Calendar; en
   Windows, la web.
 - **Exportar a `.ics`** desde Ajustes, para meter muchos eventos de golpe en vez de ir uno
-  a uno. También hay un botón para exportar solo los que faltan.
+  a uno.
 
 A cambio, hay dos cosas que la app **no puede** hacer, y que por eso avisa en vez de
 callarse:
 
 - Si cambias la fecha de una tarea, el evento del calendario se queda con la vieja. La
-  ficha lo marca como **desfasado**: añades el nuevo y borras el viejo en Calendar.
-- Si borras una tarea, su evento sigue en tu calendario. El diálogo de borrado te lo dice.
+  ficha lo recuerda: añades el nuevo y borras el viejo en Calendar.
+- Si borras una tarea, su evento sigue en tu calendario.
 
 Una vez guardado, el aviso lo da Google Calendar: suena con el móvil en el bolsillo y la
 app cerrada, y aparece también en el PC.
@@ -186,25 +167,6 @@ app cerrada, y aparece también en el PC.
 
 ---
 
-## Sincronización entre móvil y PC
-
-Todo se guarda primero en el dispositivo (IndexedDB) y después en la carpeta. La app
-funciona entera aunque la carpeta no esté disponible; cuando vuelve, vuelca lo pendiente,
-fotos incluidas.
-
-El `global.json` de la carpeta es el punto de encuentro. Al sincronizar se lee, se
-**fusiona** con lo local registro a registro quedándose con el más reciente, y se vuelve a
-escribir solo si el resultado difiere de lo que había —reescribir por reescribir haría que
-Drive volviese a subir el archivo en todos los dispositivos—. Los borrados dejan una marca
-`deleted` en vez de desaparecer; si no, al fusionar volverían a aparecer.
-
-Lo que esto no cubre: si editas **la misma tarea** en el móvil y en el PC sin sincronizar
-en medio, gana la última guardada. Y si los dos escriben a la vez, Drive puede dejar una
-copia en conflicto en la carpeta. Sin servidor no hay forma de hacerlo mejor, y para una
-app personal el caso es raro.
-
----
-
 ## Periodicidad
 
 Dos formas, y la diferencia importa:
@@ -216,8 +178,8 @@ Dos formas, y la diferencia importa:
   de cuándo la hagas, así que va como evento único y la app lo recoloca cada vez que
   completas la tarea.
 
-Completar una tarea periódica no la archiva: anota lo que hiciste en el historial, mueve
-la fecha y la deja abierta otra vez.
+Completar una tarea periódica no la marca: anota lo que hiciste debajo de ella, mueve la
+fecha y la deja abierta otra vez.
 
 ---
 
@@ -236,5 +198,5 @@ funcionan igual que en producción.
 **Al tocar cualquier archivo, sube `VERSION` en `sw.js`.** Si no, la app instalada sigue
 sirviendo la versión cacheada y el cambio no llega al móvil.
 
-El detalle de la arquitectura está en [`CLAUDE.md`](CLAUDE.md) y el esquema de datos en
+El detalle de la arquitectura está en [`CLAUDE.md`](CLAUDE.md) y el formato de las listas en
 [`FORMATO-datos.md`](FORMATO-datos.md).

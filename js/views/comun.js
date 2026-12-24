@@ -1,84 +1,80 @@
 'use strict'
 
-// Pintado compartido de tareas. Home, área, módulo, regalos y compras enseñan la misma
-// fila; si se toca aquí, cambia en todas a la vez.
+// Pintado compartido: Hoy, una lista y el buscador enseñan la misma fila de tarea.
 
-function etiquetasFecha (t) {
+// Lo marcado desde que se abrió la app sigue a la vista, tachado, por si fue sin querer.
+const TOCADAS = new Set()
+const claveDe = (ruta, crudo) => ruta + '\n' + crudo
+
+function etiquetas (t) {
   const out = []
   const d = diasHasta(t.due)
   if (d !== null) {
-    if (d < 0) out.push(`<span class="etq tarde">${-d} d de retraso</span>`)
+    if (d < 0 && !t.hecha) out.push(`<span class="etq tarde">${-d} d de retraso</span>`)
     else if (d === 0) out.push('<span class="etq hoy">hoy</span>')
     else if (d === 1) out.push('<span class="etq">mañana</span>')
     else out.push(`<span class="etq">${esc(fmtFecha(t.due))}</span>`)
   }
+  if (t.time) out.push(`<span class="etq">${esc(t.time)}</span>`)
   if (t.repeat) out.push(`<span class="etq per">${esc(fmtPeriodo(t.repeat))}</span>`)
   if (t.priority === 2) out.push('<span class="etq pri2">urgente</span>')
-  if (recordatorioViejo(t)) out.push('<span class="etq tarde">📅 desfasado</span>')
-  else if (recordatorioPuesto(t)) out.push('<span class="etq">📅</span>')
-  if ((t.photos || []).length) out.push(`<span class="etq">📷 ${t.photos.length}</span>`)
+  if (t.priority === 1) out.push('<span class="etq hoy">alta</span>')
   return out.join('')
 }
 
-function metaTarea (t, conRuta) {
-  const partes = []
-  if (conRuta) { const r = rutaDe(t); if (r) partes.push(esc(r)) }
-  const area = busca('areas', t.areaId)
-  if (area && area.kind === 'gifts' && t.personId) {
-    const p = busca('people', t.personId)
-    if (p) partes.push('para ' + esc(p.name))
-  }
-  if (t.price) partes.push(esc(t.price) + ' €')
-  if (t.qty) partes.push('x' + esc(t.qty))
-  if (t.store) partes.push(esc(t.store))
-  return partes.join(' · ')
-}
-
 function filaTarea (t, opts = {}) {
-  const et = etiquetasFecha(t)
-  const meta = metaTarea(t, opts.ruta)
-  return `<button class="fila ${t.status === 'done' ? 'hecha' : ''}" data-tarea="${esc(t.id)}">
-    <span class="check" data-check="${esc(t.id)}" role="checkbox"
-      aria-pressed="${t.status === 'done'}" aria-label="Completar">✓</span>
+  const et = etiquetas(t)
+  const id = esc(idDe(t))
+  return `<div class="fila ${t.hecha ? 'hecha' : ''} ${opts.sub ? 'sub' : ''}" data-tarea="${id}" role="button" tabindex="0">
+    <button class="check" data-check="${id}" role="checkbox" aria-checked="${t.hecha}"
+      aria-pressed="${t.hecha}" aria-label="Completar: ${esc(t.title)}">✓</button>
     <span class="cuerpo">
       <span class="tit">${esc(t.title)}</span>
-      ${meta ? `<span class="meta">${meta}</span>` : ''}
+      ${opts.ruta ? `<span class="meta">${esc(rutaDe(t))}</span>` : ''}
       ${et ? `<span class="meta">${et}</span>` : ''}
+      ${opts.detalle && t.detalle ? `<span class="detalle">${esc(limpiaMd(t.detalle))}</span>` : ''}
     </span>
-  </button>`
+  </div>`
 }
 
 const listaTareas = (ts, opts) => ts.length
   ? `<div class="tarjeta">${ts.map(t => filaTarea(t, opts)).join('')}</div>`
   : ''
 
+function filaLista (a) {
+  const n = quedan(a)
+  return `<button class="fila" data-ir="lista" data-arg="${esc(a.ruta)}"><span class="cuerpo">
+    <span class="tit">${esc(nombreLista(a.ruta))}</span></span>
+    ${n ? `<span class="cuenta">${n}</span>` : ''}</button>`
+}
+
+async function alterna (id) {
+  const t = tareaDe(id)
+  if (!t) { status('Esa tarea ya no está en la lista.', true); dibuja(); return }
+  // Una periódica no se marca: se anota qué se hizo y se mueve su fecha.
+  if (t.repeat && !t.hecha) { ve('completar', id); return }
+  await guarda(() => escribeLista(t.ruta, texto => {
+    const r = marcaTarea(texto, t)
+    TOCADAS.add(claveDe(t.ruta, r.crudo))
+    return r.texto
+  }))
+  dibuja()
+}
+
 // Los botones se cablean después de escribir el HTML. El check para y no deja que el
-// toque llegue a la fila, que abriría la ficha.
+// toque llegue a la fila, que abriría la tarea.
 function conecta (cont) {
   cont.querySelectorAll('[data-check]').forEach(el => {
-    el.onclick = ev => {
-      ev.stopPropagation()
-      const t = busca('tasks', el.dataset.check)
-      if (!t) return
-      if (t.status === 'done') { reabre(t); dibuja(); return }
-      // Una tarea periódica o con fotos merece anotar qué se hizo; el resto se marca y ya.
-      if (t.repeat || (t.log || []).length) ve('completar', t.id)
-      else { completa(t); trasCambio(t); dibuja() }
-    }
+    el.onclick = ev => { ev.stopPropagation(); el.disabled = true; alterna(el.dataset.check) }
+    el.onkeydown = ev => ev.stopPropagation()
   })
   cont.querySelectorAll('[data-tarea]').forEach(el => {
-    el.onclick = () => ve('tarea', el.dataset.tarea)
+    el.onclick = () => ve('tarea', { id: el.dataset.tarea })
+    el.onkeydown = ev => { if (ev.key === 'Enter') el.onclick() }
   })
   cont.querySelectorAll('[data-ir]').forEach(el => {
     el.onclick = () => ve(el.dataset.ir, el.dataset.arg || null)
   })
-}
-
-// Un cambio en una tarea toca dos cosas más: la carpeta y el resumen que lee el service
-// worker para avisar. Ninguna debe tumbar el guardado, que ya está hecho en el dispositivo.
-function trasCambio () {
-  guardaResumenParaSW()
-  sincroniza(false)
 }
 
 function pinta (html) {
@@ -86,4 +82,29 @@ function pinta (html) {
   app.innerHTML = html
   conecta(app)
   return app
+}
+
+// La misma caja en Hoy y dentro de cada lista. `anade` recibe el texto y dice si se guardó.
+const cajaApuntar = (id, pista) => `<div class="rapida">
+  <input id="${id}" placeholder="${esc(pista)}" autocomplete="off" enterkeyhint="done">
+  <button class="boton principal" id="${id}-ok" aria-label="Añadir">+</button></div>`
+
+function cableaCaja (id, anade) {
+  const inp = $('#' + id)
+  let ocupada = false
+  const fn = async () => {
+    const t = inp.value.trim()
+    if (!t || ocupada) { inp.focus(); return }
+    ocupada = true
+    const ok = await anade(t)
+    ocupada = false
+    if (!ok) return
+    inp.value = ''
+    dibuja()
+    // Volver a enfocar permite soltar varias seguidas sin tocar nada más.
+    const nuevo = $('#' + id)
+    if (nuevo) nuevo.focus()
+  }
+  $(`#${id}-ok`).onclick = fn
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fn() } }
 }

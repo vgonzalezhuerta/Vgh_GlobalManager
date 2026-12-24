@@ -1,16 +1,33 @@
 'use strict'
 
-// Los datos van a una carpeta que elige el usuario, leída con la File System Access API.
-// En Android es la carpeta de Google Drive que monta el proveedor de archivos del
-// sistema; en Windows, la unidad de Drive para escritorio. Quien sincroniza es el propio
-// Drive: la app solo lee y escribe archivos. Es el mismo mecanismo de Bitácora.
-let rootHandle = null
-let sincronizando = false
+// La carpeta de listas de MindMap es la única fuente de verdad: cada lista es un .md. Se
+// lee y escribe con la File System Access API. En IndexedDB solo hay una copia de la última
+// lectura, para poder consultarla cuando el navegador todavía no ha dado permiso.
+let raiz = null
+let dormida = false
+let LISTAS = { nombre: '', leido: null, archivos: [] }
+// Lo apuntado sin la carpeta a mano (al compartir desde otra app no hay un toque con el que
+// pedir el permiso). Se vuelca en la Entrada en cuanto se puede.
+let PEND = []
 // Chrome falla si se abren dos selectores a la vez.
 let pickerBusy = false
 
+const ENTRADA = 'Entrada.md'
+// Las carpetas que MindMap usa por su cuenta.
+const FUERA = ['papelera', 'archived', 'adjuntos']
+
 const haySelector = () => typeof window.showDirectoryPicker === 'function'
-const hayCarpeta = () => !!rootHandle
+const hayCarpeta = () => !!raiz
+
+// Leer y escribir en serie: una lectura a medias no puede pisar lo que se acaba de guardar.
+let cola = Promise.resolve()
+function enSerie (fn) {
+  const p = cola.then(fn)
+  cola = p.catch(() => {})
+  return p
+}
+
+/* ---------- permiso ---------- */
 
 async function permiso (h, pedir) {
   const o = { mode: 'readwrite' }
@@ -25,17 +42,21 @@ async function permiso (h, pedir) {
 
 async function eligeCarpeta () {
   if (!haySelector()) {
-    status('Este navegador no deja elegir carpetas. Usa Chrome, o exporta e importa el JSON a mano.', true)
+    status('Este navegador no deja elegir carpetas. Usa Chrome.', true)
     return false
   }
   if (pickerBusy) return false
   pickerBusy = true
   try {
-    const h = await window.showDirectoryPicker({ id: 'globalmanager', mode: 'readwrite' })
+    const h = await window.showDirectoryPicker({ id: 'gm-notas', mode: 'readwrite' })
     if (!await permiso(h, true)) { status('No has dado permiso de escritura sobre la carpeta.', true); return false }
-    rootHandle = h
-    await idbSet('meta', 'root', h)
-    await sincroniza(true)
+    await enSerie(async () => {
+      raiz = h
+      dormida = false
+      LISTAS = { nombre: h.name, leido: null, archivos: [] }
+      await idbSet('meta', 'notasRoot', h)
+    })
+    await sincroniza(false)
     return true
   } catch (e) {
     if (e.name !== 'AbortError') status('No se pudo abrir la carpeta: ' + e.message, true)
@@ -44,130 +65,226 @@ async function eligeCarpeta () {
 }
 
 // `pedir` distingue el arranque (solo consulta) del toque del usuario (puede preguntar).
-async function reconectaCarpeta (pedir) {
-  if (rootHandle) return true
-  let h
-  try { h = await idbGet('meta', 'root') } catch (e) { return false }
-  if (!h) return false
-  if (!await permiso(h, pedir)) return false
-  rootHandle = h
-  return true
-}
-
-// Hay carpeta recordada pero el navegador quiere que el usuario confirme otra vez.
-async function carpetaDormida () {
-  if (rootHandle) return false
+async function reconecta (pedir) {
+  if (raiz) return true
   try {
-    const h = await idbGet('meta', 'root')
-    return !!h
-  } catch (e) { return false }
+    const h = await idbGet('meta', 'notasRoot')
+    if (h && await permiso(h, pedir)) raiz = h
+    dormida = !!h && !raiz
+  } catch (e) {
+    status('No se pudo recuperar la carpeta de listas: ' + e.message, true)
+  }
+  return !!raiz
 }
 
 async function olvidaCarpeta () {
-  rootHandle = null
-  SYNC.mtime = null
-  await idbDel('meta', 'root')
+  await enSerie(async () => {
+    raiz = null
+    dormida = false
+    LISTAS = { nombre: '', leido: null, archivos: [] }
+    await idbDel('meta', 'notasRoot')
+    await idbDel('meta', 'listas')
+  })
+  pintaSync('off')
 }
 
-/* ---------- archivos ---------- */
+/* ---------- copia local ---------- */
 
-async function leeArchivo (nombre) {
-  const fh = await rootHandle.getFileHandle(nombre)
-  return fh.getFile()
+async function cargaCopia () {
+  try {
+    const c = await idbGet('meta', 'listas')
+    if (c) LISTAS = c
+    for (const a of LISTAS.archivos) a.md = leeMd(a.texto, a.ruta)
+    PEND = await idbGet('meta', 'pendEntrada') || []
+  } catch (e) {
+    status('No se pudo leer la copia local de las listas: ' + e.message, true)
+  }
 }
 
-async function escribeArchivo (nombre, blob) {
-  const fh = await rootHandle.getFileHandle(nombre, { create: true })
+async function guardaCopia () {
+  await idbSet('meta', 'listas', {
+    nombre: LISTAS.nombre,
+    leido: LISTAS.leido,
+    archivos: LISTAS.archivos.map(({ ruta, mtime, texto }) => ({ ruta, mtime, texto }))
+  })
+  await guardaResumenParaSW()
+}
+
+const ordena = () => LISTAS.archivos.sort((a, b) => a.ruta.localeCompare(b.ruta, 'es', { numeric: true }))
+
+/* ---------- leer ---------- */
+
+async function recorre (dir, ruta, out) {
+  for await (const [nombre, h] of dir.entries()) {
+    if (nombre.startsWith('.')) continue
+    if (h.kind === 'directory') {
+      if (!FUERA.includes(nombre.toLowerCase())) await recorre(h, ruta + nombre + '/', out)
+    } else if (/\.md$/i.test(nombre)) out.push({ ruta: ruta + nombre, h })
+  }
+  return out
+}
+
+async function leeTodo () {
+  const fichas = await recorre(raiz, '', [])
+  const antes = new Map(LISTAS.archivos.map(a => [a.ruta, a]))
+  let fallos = 0
+  const leidos = await enCola(fichas, CFG.MAX_PARALELO, async ({ ruta, h }) => {
+    const viejo = antes.get(ruta)
+    try {
+      const f = await h.getFile()
+      if (viejo && viejo.mtime === f.lastModified) return viejo
+      const texto = await f.text()
+      return { ruta, mtime: f.lastModified, texto, md: leeMd(texto, ruta) }
+    } catch (e) {
+      fallos++
+      return viejo || null
+    }
+  })
+  LISTAS.archivos = leidos.filter(Boolean)
+  LISTAS.leido = ahora()
+  ordena()
+  await guardaCopia()
+  if (fallos) throw new Error(`${fallos} lista(s) no se han podido abrir. Vuelve a intentarlo.`)
+}
+
+async function sincroniza (interactivo) {
+  if (!await reconecta(interactivo)) {
+    pintaSync(dormida ? 'error' : 'off')
+    if (interactivo) status(dormida ? 'Sigue sin permiso sobre la carpeta de listas.' : 'Elige la carpeta de listas en Ajustes.', true)
+    repinta()
+    return
+  }
+  pintaSync('sync')
+  try {
+    await enSerie(leeTodo)
+    await vuelcaPend()
+    pintaSync('ok')
+    if (interactivo) status('Listas al día.')
+  } catch (e) {
+    pintaSync('error')
+    status('No se pudieron leer las listas: ' + e.message, true)
+  }
+  repinta()
+}
+
+/* ---------- escribir ---------- */
+
+async function dirDe (partes, crea) {
+  let d = raiz
+  for (const p of partes) d = await d.getDirectoryHandle(p, { create: !!crea })
+  return d
+}
+
+async function escribeBlob (dir, nombre, datos) {
+  const fh = await dir.getFileHandle(nombre, { create: true })
   const w = await fh.createWritable()
-  await w.write(blob)
+  await w.write(datos)
   await w.close()
   return (await fh.getFile()).lastModified
 }
 
-const blobModelo = () => new Blob([JSON.stringify(S)], { type: 'application/json' })
-
-/* ---------- sincronización ---------- */
-
-// Leer, fusionar y escribir. `mtime` recuerda la última versión que vimos: si el archivo
-// cambió, es que ha escrito el otro dispositivo y hay que fusionar antes de pisarlo.
-async function sincroniza (interactivo = false) {
-  if (sincronizando) return
-  if (!await reconectaCarpeta(interactivo)) {
-    pintaSync(await carpetaDormida() ? 'error' : 'off')
-    if (interactivo) status('Elige la carpeta en Ajustes.', true)
-    return
-  }
-  sincronizando = true
-  pintaSync('sync')
+// `fn` recibe el texto recién leído del disco, no el de la copia, y devuelve el nuevo.
+// `crea`: false exige que exista, 'si falta' lo crea vacío y 'nueva' exige que no exista.
+async function escribeLista (ruta, fn, crea = false) {
+  const partes = ruta.split('/')
+  const nombre = partes.pop()
+  const dir = await dirDe(partes, crea)
+  let antes = null
   try {
-    let texto = null
-    let f = null
-    try {
-      f = await leeArchivo(CFG.ARCHIVO)
-      if (f.lastModified !== SYNC.mtime) texto = await f.text()
-    } catch (e) {
-      // Todavía no existe: es la primera vez que se usa esta carpeta.
-      if (e.name !== 'NotFoundError') throw e
-    }
-
-    if (texto) {
-      let remoto
-      try { remoto = JSON.parse(texto) } catch (e) {
-        throw new Error('El global.json de la carpeta está corrupto. Haz una copia y bórralo para empezar de nuevo.')
-      }
-      S = normaliza(fusiona(S, normaliza(remoto)))
-    }
-
-    // Solo se escribe si el resultado difiere de lo que hay: reescribir por reescribir
-    // hace que Drive vuelva a subir el archivo en todos los dispositivos.
-    const salida = JSON.stringify(S)
-    if (!f || SYNC.sucio || (texto !== null && salida !== texto)) {
-      SYNC.mtime = await escribeArchivo(CFG.ARCHIVO, new Blob([salida], { type: 'application/json' }))
-    } else if (f) {
-      SYNC.mtime = f.lastModified
-    }
-
-    SYNC.sucio = false
-    SYNC.ultima = ahora()
-    guardaLocal()
-    await volcaFotosPendientes()
-    pintaSync('ok')
-    if (interactivo) status('Guardado en la carpeta.')
-    if (typeof repinta === 'function') repinta()
+    antes = await (await (await dir.getFileHandle(nombre)).getFile()).text()
   } catch (e) {
-    pintaSync('error')
-    status('No se pudo guardar en la carpeta: ' + e.message, true)
-  } finally {
-    sincronizando = false
+    if (e.name !== 'NotFoundError') throw e
+    if (!crea) throw new ListaCambiada('Esa lista ya no está en la carpeta.')
+  }
+  if (antes !== null && crea === 'nueva') throw new Error('Ya hay una lista con ese nombre.')
+  const texto = fn(antes || '')
+  let a = LISTAS.archivos.find(x => x.ruta === ruta)
+  if (!a) { a = { ruta }; LISTAS.archivos.push(a); ordena() }
+  if (texto !== antes) a.mtime = await escribeBlob(dir, nombre, texto)
+  a.texto = texto
+  a.md = leeMd(texto, ruta)
+  await guardaCopia()
+}
+
+// Todo cambio que pide el usuario pasa por aquí. Devuelve si se ha guardado.
+async function guarda (fn) {
+  if (!await reconecta(true)) {
+    status(dormida ? 'Sin permiso sobre la carpeta de listas no se puede guardar.' : 'Elige antes la carpeta de listas.', true)
+    return false
+  }
+  try {
+    await enSerie(fn)
+    pintaSync('ok')
+    return true
+  } catch (e) {
+    if (e instanceof ListaCambiada) await sincroniza(false)
+    status(e instanceof ListaCambiada ? e.message : 'No se pudo guardar: ' + e.message, true)
+    return false
   }
 }
 
-/* ---------- fotos ---------- */
+/* ---------- la Entrada ---------- */
 
-// Una foto hecha sin la carpeta a mano espera en IndexedDB con el nombre que tendrá.
-async function volcaFotosPendientes () {
-  const nombres = await idbKeys('subidas')
-  if (!nombres.length) return
-  await enCola(nombres, CFG.MAX_PARALELO, async n => {
-    const blob = await idbGet('subidas', n)
-    if (!blob) { await idbDel('subidas', n); return }
-    await reintenta(() => escribeArchivo(n, blob))
-    await idbDel('subidas', n)
+const rutaEntrada = () => (LISTAS.archivos.find(a => a.ruta.toLowerCase() === ENTRADA.toLowerCase()) || { ruta: ENTRADA }).ruta
+
+function vuelcaPend () {
+  return enSerie(async () => {
+    if (!raiz || !PEND.length) return
+    const lote = PEND.slice()
+    await escribeLista(rutaEntrada(), texto =>
+      lote.reduce((x, d) => insertaTarea(x, null, d), texto || '# Entrada\n'), 'si falta')
+    PEND = PEND.slice(lote.length)
+    await idbSet('meta', 'pendEntrada', PEND)
   })
 }
 
-async function leeFoto (nombre) {
-  const pendiente = await idbGet('subidas', nombre)
-  if (pendiente) return pendiente
-  if (!await reconectaCarpeta(false)) return null
-  try { return await leeArchivo(nombre) } catch (e) { return null }
+// Primero a la cola y luego al archivo: si la carpeta no responde, lo apuntado no se pierde.
+// Devuelve si ya está en la lista.
+async function apunta (titulo, bloque = '', pedir = true) {
+  PEND.push({ crudoTitulo: titulo, bloque })
+  try {
+    await idbSet('meta', 'pendEntrada', PEND)
+    if (await reconecta(pedir)) await vuelcaPend()
+  } catch (e) {
+    status('No se pudo escribir en la Entrada: ' + e.message + '. Se volverá a intentar.', true)
+  }
+  return !PEND.length
+}
+
+/* ---------- consultas ---------- */
+
+const listaDe = ruta => LISTAS.archivos.find(a => a.ruta === ruta)
+const nombreLista = ruta => ruta.split('/').pop().replace(/\.md$/i, '')
+const carpetaLista = ruta => ruta.split('/').slice(0, -1).join(' / ')
+const quedan = a => a.md.tareas.filter(t => !t.hecha).length
+
+const todas = () => LISTAS.archivos.flatMap(a => a.md.tareas)
+const pendientes = () => todas().filter(t => !t.hecha)
+const paraAvisar = () => pendientes().filter(t => t.due && diasHasta(t.due) <= 0).sort(ordenTareas)
+
+// Sin fecha al final: hay tareas que no la tienen y no deben empujar a las que sí.
+function ordenTareas (a, b) {
+  if (a.hecha !== b.hecha) return a.hecha ? 1 : -1
+  if (!a.due !== !b.due) return a.due ? -1 : 1
+  if (a.due !== b.due) return a.due < b.due ? -1 : 1
+  return b.priority - a.priority || a.title.localeCompare(b.title, 'es')
+}
+
+const rutaDe = t => [nombreLista(t.ruta), t.seccion].filter(Boolean).join(' · ')
+
+// Una tarea no tiene id propio —sería ensuciar la nota—: se la reconoce por su archivo, su
+// línea y su texto.
+const idDe = t => encodeURIComponent(JSON.stringify([t.ruta, t.linea, t.crudo]))
+function tareaDe (id) {
+  const [ruta, linea, crudo] = JSON.parse(decodeURIComponent(id))
+  const a = listaDe(ruta)
+  try { return a ? localiza(a.md, { linea, crudo }) : null } catch (e) { return null }
 }
 
 function pintaSync (estado) {
   const el = $('#sync')
-  if (!el) return
   el.dataset.estado = estado
   el.title = {
-    sync: 'Guardando…', ok: 'Al día', error: 'La carpeta no responde', off: 'Sin carpeta elegida'
+    sync: 'Leyendo…', ok: 'Listas al día', error: 'La carpeta no responde', off: 'Sin carpeta elegida'
   }[estado] || ''
 }

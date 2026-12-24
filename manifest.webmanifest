@@ -1,7 +1,7 @@
 {
   "name": "GlobalManager",
   "short_name": "GlobalManager",
-  "description": "Áreas, proyectos, módulos y tareas con recordatorios en Google Calendar y datos en Google Drive.",
+  "description": "Tus listas de tareas en Markdown, con fechas, repeticiones y recordatorios en Google Calendar.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "./",
@@ -52,7 +52,7 @@
       "name": "Entrada",
       "short_name": "Entrada",
       "url": "./?ir=entrada",
-      "description": "Clasificar lo apuntado",
+      "description": "Lo apuntado deprisa",
       "icons": [
         {
           "src": "icons/icono-192.png",
@@ -78,7 +78,7 @@
       "name": "Buscar",
       "short_name": "Buscar",
       "url": "./?ir=buscar",
-      "description": "Buscar en tareas, datos e historial",
+      "description": "Buscar en todas las listas",
       "icons": [
         {
           "src": "icons/icono-192.png",

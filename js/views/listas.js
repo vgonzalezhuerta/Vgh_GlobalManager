@@ -1,128 +1,144 @@
 'use strict'
 
-/* ---------- regalos por persona ---------- */
+registra('listas', () => {
+  cabecera('Listas', LISTAS.nombre)
+  if (!hayCarpeta() && !dormida) { pinta(banda()); cableaBanda(); return }
 
-// Un área de regalos se lee por persona, no por fecha: la pregunta siempre es
-// «¿qué le puedo regalar a X?».
-function pintaRegalos (a) {
-  cabecera(`${a.icon || '🎁'} ${a.name}`, 'Regalos por persona',
-    `<button class="icono" data-editar="1" aria-label="Editar área">✏️</button>`)
-
-  const todas = vivos('tasks').filter(t => t.areaId === a.id)
-  const abiertas = todas.filter(t => t.status !== 'done')
-  const gente = vivos('people').sort((x, y) => x.name.localeCompare(y.name, 'es'))
-
-  let html = ''
-  const grupos = gente.map(p => [p.name, abiertas.filter(t => t.personId === p.id)])
-  grupos.push(['Sin destinatario', abiertas.filter(t => !t.personId || !busca('people', t.personId))])
-
-  const conAlgo = grupos.filter(([, ts]) => ts.length)
-  if (!conAlgo.length) {
-    html += `<div class="vacio"><strong>Ninguna idea apuntada</strong>
-      Añade regalos con el botón +. Las personas se crean en Ajustes.</div>`
+  const grupos = new Map()
+  for (const a of LISTAS.archivos) {
+    const c = carpetaLista(a.ruta)
+    if (!grupos.has(c)) grupos.set(c, [])
+    grupos.get(c).push(a)
   }
-  for (const [nombre, ts] of conAlgo) {
-    const total = ts.reduce((s, t) => s + (Number(t.price) || 0), 0)
-    html += `<h2 class="sec">${esc(nombre)} · ${ts.length}${total ? ` · ${total.toFixed(2)} €` : ''}</h2>`
-    html += listaTareas(ts.sort(ordenTareas))
+  let html = banda()
+  for (const [c, as] of [...grupos].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
+    html += (c ? `<h2 class="sec">${esc(c)}</h2>` : '') + `<div class="tarjeta">${as.map(filaLista).join('')}</div>`
   }
-
-  const regalados = todas.filter(t => t.status === 'done').sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0))
-  if (regalados.length) html += `<h2 class="sec">Ya regalados · ${regalados.length}</h2>` +
-    listaTareas(regalados.slice(0, 25))
-
-  if (!gente.length) html += `<div class="botones"><button class="boton" data-gente="1">Crear personas</button></div>`
-
-  const app = pinta(html)
-  $('[data-editar]').onclick = () => ve('formArea', a.id)
-  const g = app.querySelector('[data-gente]')
-  if (g) g.onclick = () => ve('personas')
-  ponFab(() => ve('nuevaTarea', { areaId: a.id }))
-}
-
-/* ---------- lista de la compra ---------- */
-
-// Aquí completar no archiva por semanas: se acumularía basura. Se marca, se ve tachado
-// al final y hay un botón para vaciar lo comprado de una vez.
-function pintaCompras (a) {
-  cabecera(`${a.icon || '🛒'} ${a.name}`, 'Lista de la compra',
-    `<button class="icono" data-editar="1" aria-label="Editar área">✏️</button>`)
-
-  const todas = vivos('tasks').filter(t => t.areaId === a.id)
-  const abiertas = todas.filter(t => t.status !== 'done').sort(ordenTareas)
-  const hechas = todas.filter(t => t.status === 'done').sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0))
-
-  // Agrupar por tienda ahorra el viaje de vuelta.
-  const tiendas = new Map()
-  for (const t of abiertas) {
-    const k = t.store || ''
-    if (!tiendas.has(k)) tiendas.set(k, [])
-    tiendas.get(k).push(t)
-  }
-
-  let html = ''
-  if (!abiertas.length && !hechas.length) {
-    html += '<div class="vacio"><strong>Lista vacía</strong>Añade lo que falte con el botón +.</div>'
-  }
-  const claves = Array.from(tiendas.keys()).sort((x, y) => (x === '' ? 1 : y === '' ? -1 : x.localeCompare(y, 'es')))
-  for (const k of claves) {
-    if (claves.length > 1 || k) html += `<h2 class="sec">${esc(k || 'Sin tienda')} · ${tiendas.get(k).length}</h2>`
-    html += listaTareas(tiendas.get(k))
-  }
-  if (hechas.length) {
-    html += `<h2 class="sec">En el carro · ${hechas.length}</h2>` + listaTareas(hechas)
-    html += `<div class="botones"><button class="boton peligro" id="c-vaciar">Vaciar lo comprado</button></div>`
-  }
-
-  const app = pinta(html)
-  $('[data-editar]').onclick = () => ve('formArea', a.id)
-  const v = app.querySelector('#c-vaciar')
-  if (v) v.onclick = () => {
-    if (!confirm(`¿Quitar ${hechas.length} artículo(s) ya comprados?`)) return
-    for (const t of hechas) borra('tasks', t.id)
-    trasCambio()
-    status('Lista limpia.')
-    dibuja()
-  }
-  ponFab(() => ve('nuevaTarea', { areaId: a.id }))
-}
-
-/* ---------- personas ---------- */
-
-registra('personas', () => {
-  cabecera('Personas', 'para las listas de regalos')
-  const gente = vivos('people').sort((a, b) => a.name.localeCompare(b.name, 'es'))
-  let html = `<label class="campo"><span>Añadir persona</span>
-    <div style="display:flex;gap:8px"><input id="p-nombre" placeholder="Nombre">
-    <button class="boton principal" id="p-add" style="width:auto;padding:0 18px">+</button></div></label>`
-  html += gente.length
-    ? '<div class="tarjeta">' + gente.map(p => {
-      const n = pendientes().filter(t => t.personId === p.id).length
-      return `<div class="fila" style="cursor:default"><span class="cuerpo">
-        <span class="tit">${esc(p.name)}</span>
-        <span class="meta">${n} idea(s) pendiente(s)</span></span>
-        <button class="boton peligro" data-borrar="${esc(p.id)}" style="width:44px;flex:0 0 44px">✕</button></div>`
-    }).join('') + '</div>'
-    : '<div class="vacio">Todavía no hay nadie.</div>'
-
-  const app = pinta(html)
-  const add = () => {
-    const name = $('#p-nombre').value.trim()
-    if (!name) { status('Escribe un nombre.', true); return }
-    if (gente.some(p => p.name.toLowerCase() === name.toLowerCase())) { status('Ya está en la lista.', true); return }
-    upsert('people', { id: uid(), name })
-    trasCambio()
-    dibuja()
-  }
-  $('#p-add').onclick = add
-  $('#p-nombre').onkeydown = e => { if (e.key === 'Enter') add() }
-  app.querySelectorAll('[data-borrar]').forEach(b => {
-    b.onclick = () => {
-      const p = busca('people', b.dataset.borrar)
-      if (!confirm(`¿Borrar a ${p.name}? Sus ideas de regalo se quedan sin destinatario.`)) return
-      borra('people', p.id)
-      trasCambio()
-      dibuja()
-    }
-  })
+  if (!LISTAS.archivos.length) html += '<div class="vacio"><strong>Todavía no hay listas</strong>Crea la primera.</div>'
+  pinta(html + '<div class="botones"><button class="boton principal" data-ir="nuevaLista">Nueva lista</button></div>')
+  cableaBanda()
 })
+
+/* ---------- una lista ---------- */
+
+let verHechas = false
+
+registra('lista', ruta => {
+  const a = listaDe(ruta)
+  cabecera(nombreLista(ruta), carpetaLista(ruta),
+    a ? '<button class="icono" id="l-editar" aria-label="Editar el texto de la lista">✏️</button>' : '')
+  if (!a) { pinta('<div class="vacio"><strong>Esta lista está vacía</strong>Lo que apuntes en Hoy aparecerá en la Entrada.</div>'); return }
+
+  const { L, inicio, titulo, secciones, tareas, puntos } = a.md
+  const porLinea = new Map(tareas.map(t => [t.linea, t]))
+  const cabs = new Map(secciones.map(s => [s.linea, s]))
+  let html = cajaApuntar('l-rapida', 'Añadir a ' + nombreLista(ruta) + '…')
+  let filas = []
+  let texto = []
+  let ocultas = 0
+  const cierra = () => {
+    if (filas.length) html += `<div class="tarjeta">${filas.join('')}</div>`
+    const x = texto.join('\n').replace(/^\n+/, '').trimEnd()
+    if (x) html += `<div class="texto">${esc(limpiaMd(x))}</div>`
+    filas = []
+    texto = []
+  }
+
+  for (let i = inicio; i < L.length; i++) {
+    if (titulo && i === titulo.linea) continue
+    const t = porLinea.get(i)
+    const s = cabs.get(i)
+    if (t) {
+      if (t.hecha && !verHechas && !TOCADAS.has(claveDe(ruta, t.crudo))) ocultas++
+      else {
+        if (texto.some(l => l.trim())) cierra()
+        filas.push(filaTarea(t, { detalle: true, sub: /^\s{2,}|^\t/.test(t.prefijo) }))
+      }
+      i = t.finPropio - 1
+    } else if (s) {
+      cierra()
+      html += `<h2 class="sec ${s.nivel > 2 ? 'n3' : ''}">${esc(s.nombre)}</h2>`
+    } else {
+      if (filas.length && L[i].trim()) cierra()
+      texto.push(L[i].replace(/\r$/, ''))
+    }
+  }
+  cierra()
+  if (!tareas.length && !puntos.length) html += '<p class="pista" style="margin-top:12px">Sin tareas todavía.</p>'
+
+  html += '<div class="botones">' +
+    (ocultas || verHechas ? `<button class="boton" id="l-hechas">${verHechas ? 'Ocultar hechas' : `Ver hechas (${ocultas})`}</button>` : '') +
+    (puntos.length ? `<button class="boton" id="l-casillas">Poner casilla a ${puntos.length} punto(s)</button>` : '') + '</div>'
+  pinta(html)
+
+  cableaCaja('l-rapida', x => guarda(() => escribeLista(ruta, y => insertaTarea(y, null, { crudoTitulo: x }))))
+  $('#l-editar').onclick = () => ve('editaLista', ruta)
+  const h = $('#l-hechas')
+  if (h) h.onclick = () => { verHechas = !verHechas; dibuja() }
+  const c = $('#l-casillas')
+  if (c) c.onclick = async () => { await guarda(() => escribeLista(ruta, ponCasillas)); dibuja() }
+  ponFab(() => ve('tarea', { ruta }))
+})
+
+/* ---------- texto entero ---------- */
+
+// Salir con «atrás» sin guardar no debe tirar lo escrito: se recupera al volver a entrar.
+const BORRADORES = new Map()
+
+registra('editaLista', ruta => {
+  const a = listaDe(ruta)
+  if (!a) { status('Esa lista ya no está en la carpeta.', true); atras(); return }
+  const b = BORRADORES.get(ruta) || { base: a.texto, texto: a.texto }
+  cabecera(nombreLista(ruta), 'Texto en Markdown')
+  pinta(`${BORRADORES.has(ruta) ? '<p class="pista" style="margin-top:0">Recuperado lo que dejaste sin guardar.</p>' : ''}
+    <textarea class="md" id="e-txt" spellcheck="false" aria-label="Texto de la lista"></textarea>
+    <div class="botones"><button class="boton principal" id="e-ok">Guardar</button>
+      <button class="boton" id="e-no">Descartar</button></div>
+    <p class="pista"><code>## Apartado</code> · <code>- [ ] tarea</code> · <code>📅 2027-03-01</code> ·
+      <code>⏰ 18:30</code> · <code>🔁 cada 6 meses</code></p>`)
+  const txt = $('#e-txt')
+  txt.value = b.texto
+  // El textarea normaliza los saltos de línea; se devuelven los del archivo al guardar.
+  const conEol = s => a.md.eol ? s.replace(/\r?\n/g, '\r\n') : s
+  txt.oninput = () => BORRADORES.set(ruta, { base: b.base, texto: txt.value })
+  $('#e-no').onclick = () => { BORRADORES.delete(ruta); atras() }
+  $('#e-ok').onclick = async () => {
+    const nuevo = conEol(txt.value)
+    let pisa = false
+    const ok = await guarda(() => escribeLista(ruta, disco => {
+      if (disco !== b.base) pisa = !confirm('Esta lista ha cambiado por fuera mientras la editabas. ¿Guardar tu versión encima?')
+      return pisa ? disco : nuevo
+    }))
+    if (!ok) return
+    if (pisa) { status('No se ha guardado. Tu texto sigue aquí.', true); return }
+    BORRADORES.delete(ruta)
+    status('Lista guardada.')
+    atras()
+  }
+}, true)
+
+/* ---------- nueva ---------- */
+
+registra('nuevaLista', () => {
+  cabecera('Nueva lista')
+  const carpetas = [...new Set(LISTAS.archivos.map(a => a.ruta.split('/').slice(0, -1).join('/')))].filter(Boolean).sort()
+  pinta(`<label class="campo"><span>Nombre</span><input id="n-nombre" autocomplete="off" placeholder="Compras, Coche…"></label>
+    ${carpetas.length ? `<label class="campo"><span>Carpeta</span><select id="n-carpeta">
+      <option value="">${esc(LISTAS.nombre)}</option>
+      ${carpetas.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label>` : ''}
+    <div class="botones"><button class="boton principal" id="n-ok">Crear</button>
+      <button class="boton" id="n-no">Cancelar</button></div>`)
+  $('#n-nombre').focus()
+  $('#n-no').onclick = atras
+  $('#n-ok').onclick = async () => {
+    const nombre = limpiaNombre($('#n-nombre').value)
+    if (!nombre) { status('Escribe un nombre para la lista.', true); return }
+    const c = $('#n-carpeta')
+    const ruta = (c && c.value ? c.value + '/' : '') + nombre + '.md'
+    if (LISTAS.archivos.some(a => a.ruta.toLowerCase() === ruta.toLowerCase())) { status('Ya hay una lista con ese nombre.', true); return }
+    if (!await guarda(() => escribeLista(ruta, () => `# ${nombre}\n\n`, 'nueva'))) return
+    status('Lista creada.')
+    PILA.pop()
+    ve('lista', ruta)
+  }
+}, true)

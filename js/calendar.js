@@ -29,7 +29,7 @@ function momentos (t) {
 }
 
 function cuerpoEvento (t) {
-  return [rutaDe(t), t.desc, (t.fields || []).map(f => `${f.k}: ${f.v}`).join('\n')]
+  return [rutaDe(t), t.bloque]
     .filter(Boolean).join('\n\n')
 }
 
@@ -75,6 +75,13 @@ function pliega (linea) {
   return trozos.join('\r\n')
 }
 
+// Con el mismo UID, volver a importar actualiza el evento en vez de duplicarlo.
+function huella (s) {
+  let h = 5381
+  for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0
+  return h.toString(36)
+}
+
 // Las horas van «flotantes», sin zona ni Z: significan la hora local de quien lo importa,
 // que es justo lo que se quiere en un recordatorio personal, y evita tener que meter un
 // bloque VTIMEZONE entero en el archivo.
@@ -85,7 +92,7 @@ function ics (tareas) {
     if (!t.due) continue
     const { ini, fin } = momentos(t)
     l.push('BEGIN:VEVENT')
-    l.push(`UID:gm-${t.id}@globalmanager`)
+    l.push(`UID:gm-${huella(t.ruta + t.title)}@globalmanager`)
     l.push(`DTSTAMP:${ahoraUTC}`)
     l.push(`DTSTART:${ini}`)
     l.push(`DTEND:${fin}`)
@@ -113,28 +120,6 @@ function descargaIcs (tareas, nombre) {
   return conFecha.length
 }
 
-/* ---------- qué recordatorio se ha puesto ya ---------- */
-
-// La app no puede saber si el usuario llegó a guardar el evento, ni modificarlo después.
-// Lo que sí puede es recordar con qué fecha y periodicidad se abrió el enlace: si eso
-// cambia, hay que avisar de que el evento del calendario se quedó viejo.
-const selloEvento = t => `${t.due || ''}|${t.time || horaDefecto()}|${t.repeat ? `${t.repeat.n}${t.repeat.unit}${t.repeat.from}` : ''}`
-
-const recordatorioPuesto = t => !!t.calendarPuesto && t.calendarSello === selloEvento(t)
-const recordatorioViejo = t => !!t.calendarPuesto && t.calendarSello !== selloEvento(t)
-
-function marcaRecordatorio (t) {
-  t.calendarPuesto = ahora()
-  t.calendarSello = selloEvento(t)
-  upsert('tasks', t)
-}
-
 function abreCalendario (t) {
-  if (!t.due) { status('La tarea necesita una fecha para crear el recordatorio.', true); return }
   window.open(enlaceEvento(t), '_blank', 'noopener')
-  marcaRecordatorio(t)
-  trasCambio(null)
 }
-
-// Con fecha y sin recordatorio puesto, o con uno que se quedó viejo.
-const sinRecordatorio = () => pendientes().filter(t => t.due && !recordatorioPuesto(t))

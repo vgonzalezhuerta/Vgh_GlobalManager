@@ -1,0 +1,220 @@
+'use strict'
+
+// Leer y modificar el Markdown de una lista. Son funciones puras: reciben el texto del
+// archivo y devuelven otro, tocando solo las líneas de la tarea afectada. El formato está
+// en FORMATO-datos.md.
+
+const RE_CASILLA = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\]\s+)(.*\S)\s*$/
+const RE_PUNTO = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+)(.*\S)\s*$/
+const RE_TITULO = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/
+
+const RE_FECHA = /\s*📅\uFE0F?\s*(\d{4}-\d{2}-\d{2})/u
+const RE_HORA = /\s*⏰\uFE0F?\s*(\d{1,2}:\d{2})/u
+const RE_REPITE = /\s*🔁\uFE0F?\s*cada (?:(\d+) )?(días|día|semanas|semana|meses|mes|años|año)( desde que se hace)?(?!\p{L})/iu
+const RE_PRIORIDAD = /\s*([🔺⏫🔼🔽⏬])\uFE0F?/u
+
+class ListaCambiada extends Error {}
+
+const sangria = l => {
+  let n = 0
+  for (const c of l) { if (c === ' ') n++; else if (c === '\t') n += 4; else break }
+  return n
+}
+
+function limpiaMd (s) {
+  return s
+    .replace(/!?\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/!?\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|~~|==|`)(.+?)\1/g, '$2')
+    .trim()
+}
+
+function unidadDe (palabra) {
+  const p = palabra.toLowerCase()
+  return Object.keys(UNIDADES).find(u => UNIDADES[u].includes(p))
+}
+
+// Lo que no se reconoce se queda en el título: así nunca se pierde al volver a escribir.
+function leeCampos (resto) {
+  const c = { due: null, time: null, repeat: null, pri: '' }
+  const saca = (re, fn) => { resto = resto.replace(re, (...m) => { fn(m); return '' }) }
+  saca(RE_FECHA, m => { c.due = m[1] })
+  saca(RE_HORA, m => { c.time = m[1].padStart(5, '0') })
+  saca(RE_REPITE, m => {
+    c.repeat = { n: Number(m[1]) || 1, unit: unidadDe(m[2]), from: m[3] ? 'done' : 'due' }
+  })
+  saca(RE_PRIORIDAD, m => { c.pri = m[1] })
+  c.crudoTitulo = resto.trim()
+  c.title = limpiaMd(c.crudoTitulo) || c.crudoTitulo
+  c.priority = '🔺⏫'.includes(c.pri) && c.pri ? 2 : c.pri === '🔼' ? 1 : 0
+  return c
+}
+
+const escribeCampos = d => [
+  d.crudoTitulo.replace(/\s+/g, ' ').trim(),
+  d.pri,
+  d.due && '📅 ' + d.due,
+  d.time && '⏰ ' + d.time,
+  d.repeat && '🔁 ' + fmtPeriodo(d.repeat)
+].filter(Boolean).join(' ')
+
+// Mismas reglas que MindMap: ni la cabecera YAML ni los bloques de código son tareas, y a
+// un punto le pertenece lo que va debajo con más sangría.
+function leeMd (texto, ruta = '') {
+  const L = texto.split('\n')
+  const md = { L, eol: texto.includes('\r\n') ? '\r' : '', inicio: 0, titulo: null, secciones: [], tareas: [], puntos: [] }
+  let sec = null
+  let cerca = null
+  let hasta = 0
+  if (/^---\s*$/.test(L[0])) {
+    const fin = L.findIndex((l, j) => j > 0 && /^(---|\.\.\.)\s*$/.test(l))
+    if (fin > 0) md.inicio = fin + 1
+  }
+  for (let i = md.inicio; i < L.length; i++) {
+    const c = /^\s*(`{3,}|~{3,})(.*)$/.exec(L[i])
+    if (cerca) {
+      if (c && c[1][0] === cerca[0] && c[1].length >= cerca.length && !c[2].trim()) cerca = null
+      continue
+    }
+    if (c) { cerca = c[1]; continue }
+    const h = RE_TITULO.exec(L[i])
+    if (h) {
+      const s = { linea: i, nivel: h[1].length, nombre: limpiaMd(h[2]) }
+      if (s.nivel === 1 && !md.titulo && !md.secciones.length && !md.tareas.length) md.titulo = s
+      else { md.secciones.push(s); sec = s }
+      continue
+    }
+    const m = RE_CASILLA.exec(L[i])
+    if (m) {
+      const s0 = sangria(L[i])
+      let fin = i + 1
+      for (let j = i + 1; j < L.length; j++) {
+        if (!L[j].trim()) continue
+        if (sangria(L[j]) <= s0 + 1) break
+        fin = j + 1
+      }
+      md.tareas.push(Object.assign(leeCampos(m[4]), {
+        ruta, linea: i, crudo: L[i], fin, prefijo: m[1], hecha: m[2] !== ' ',
+        seccion: sec ? sec.nombre : '', seccionLinea: sec ? sec.linea : null
+      }))
+      hasta = Math.max(hasta, fin)
+    } else if (i >= hasta && RE_PUNTO.test(L[i])) md.puntos.push(i)
+  }
+  for (const t of md.tareas) {
+    const hija = md.tareas.find(x => x.linea > t.linea && x.linea < t.fin)
+    t.finPropio = hija ? hija.linea : t.fin
+    t.bloque = sinSangria(L.slice(t.linea + 1, t.fin))
+    t.detalle = hija ? sinSangria(L.slice(t.linea + 1, t.finPropio)) : t.bloque
+  }
+  return md
+}
+
+function sinSangria (ls) {
+  const con = ls.filter(l => l.trim())
+  if (!con.length) return ''
+  const corta = Math.min(...con.map(l => /^\s*/.exec(l)[0].length))
+  return ls.map(l => l.slice(corta).replace(/\r$/, '')).join('\n').trimEnd()
+}
+
+/* ---------- localizar ---------- */
+
+// Entre que se pintó y que se escribe, MindMap u otro editor pueden haber cambiado el
+// archivo. Si la línea ya no se identifica sin dudas, no se toca nada.
+function localiza (md, ref) {
+  const t = md.tareas.find(x => x.linea === ref.linea && x.crudo === ref.crudo)
+  if (t) return t
+  const iguales = md.tareas.filter(x => x.crudo === ref.crudo)
+  if (iguales.length === 1) return iguales[0]
+  throw new ListaCambiada('Esa lista ha cambiado por fuera y la tarea ya no está igual. Se ha vuelto a leer: repítelo.')
+}
+
+function localizaSeccion (md, sec) {
+  if (!sec) return null
+  const s = md.secciones.find(x => x.linea === sec.linea && x.nombre === sec.nombre) ||
+    md.secciones.find(x => x.nombre === sec.nombre)
+  if (!s) throw new ListaCambiada('Ese apartado ya no está en la lista. Se ha vuelto a leer: repítelo.')
+  return s
+}
+
+/* ---------- modificar ---------- */
+
+function montaTarea (d, prefijo, hecha, eol) {
+  const margen = ' '.repeat(sangria(prefijo) + prefijo.trimStart().length - 1)
+  const debajo = (d.bloque || '').trimEnd()
+  return [`${prefijo}${hecha ? 'x' : ' '}] ${escribeCampos(d)}`]
+    .concat(debajo ? debajo.split('\n').map(l => l.trim() ? margen + l.trimEnd() : '') : [])
+    .map(l => l + eol)
+}
+
+function insertaTarea (texto, sec, d, hecha = false) {
+  const md = leeMd(texto)
+  const { L, eol } = md
+  const s = localizaSeccion(md, sec)
+  const cab = s || md.titulo
+  const ini = cab ? cab.linea + 1 : md.inicio
+  const sig = md.secciones.find(x => x.linea >= ini)
+  const fin = sig ? sig.linea : L.length
+  let en = fin
+  while (en > ini && !L[en - 1].trim()) en--
+  const nuevas = montaTarea(d, '- [', hecha, eol)
+  // Entre el título y la primera tarea, una línea en blanco: la que haya o una nueva.
+  if (en === ini && cab) { if (en + 1 < fin) en++; else nuevas.unshift(eol) }
+  // Sin línea en blanco detrás, el título siguiente queda pegado a la tarea.
+  if (en === fin) nuevas.push(sig ? eol : '')
+  if (en === L.length && en > 0 && eol && !L[en - 1].endsWith(eol)) L[en - 1] += eol
+  L.splice(en, 0, ...nuevas)
+  return L.join('\n')
+}
+
+function quitaTarea (texto, ref) {
+  const { L, tareas } = leeMd(texto)
+  const t = localiza({ tareas }, ref)
+  L.splice(t.linea, t.fin - t.linea)
+  return L.join('\n')
+}
+
+function editaTarea (texto, ref, d) {
+  const md = leeMd(texto)
+  const t = localiza(md, ref)
+  const nuevas = montaTarea(d, t.prefijo, t.hecha, md.eol)
+  // El bloque solo se reescribe si se ha tocado, para respetar su sangría original.
+  if (d.bloque === t.bloque) md.L[t.linea] = t.linea === md.L.length - 1 ? nuevas[0].replace(/\r$/, '') : nuevas[0]
+  else {
+    if (t.fin === md.L.length) nuevas.push('')
+    md.L.splice(t.linea, t.fin - t.linea, ...nuevas)
+  }
+  return md.L.join('\n')
+}
+
+// Marcar cambia un solo carácter. Devuelve también la línea, para poder seguir enseñándola.
+function marcaTarea (texto, ref) {
+  const { L, tareas } = leeMd(texto)
+  const t = localiza({ tareas }, ref)
+  L[t.linea] = L[t.linea].replace(RE_CASILLA, (todo, ini) => ini + (t.hecha ? ' ' : 'x') + todo.slice(ini.length + 1))
+  return { texto: L.join('\n'), crudo: L[t.linea] }
+}
+
+// `from: 'done'` cuenta desde hoy, que es lo que hace falta en mantenimiento. Con `due` y
+// una tarea muy atrasada, sumar una vez la deja en el pasado: se avanza hasta pasar de hoy.
+function siguienteFecha (t) {
+  let f = sumaISO(t.repeat.from === 'done' ? hoyISO() : (t.due || hoyISO()), t.repeat.n, t.repeat.unit)
+  let vueltas = 0
+  while (diasHasta(f) < 0 && vueltas++ < 5000) f = sumaISO(f, t.repeat.n, t.repeat.unit)
+  return f
+}
+
+// Una periódica no se marca: se apunta debajo que se hizo y se mueve la fecha.
+function completaPeriodica (texto, ref, nota) {
+  const t = localiza(leeMd(texto), ref)
+  const hecho = ('- ✅ ' + hoyISO() + ' ' + nota.trim().replace(/\n/g, '\n  ')).trimEnd()
+  return editaTarea(texto, ref, Object.assign({}, t, {
+    due: siguienteFecha(t), bloque: hecho + (t.bloque ? '\n' + t.bloque : '')
+  }))
+}
+
+function ponCasillas (texto) {
+  const { L, puntos } = leeMd(texto)
+  for (const i of puntos) L[i] = L[i].replace(RE_PUNTO, (todo, ini) => ini + '[ ] ' + todo.slice(ini.length))
+  return L.join('\n')
+}

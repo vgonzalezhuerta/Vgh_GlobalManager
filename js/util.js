@@ -10,7 +10,6 @@ const esc = s => String(s == null ? '' : s)
 // Nadie escribe tildes en el buscador del móvil, así que se comparan sin ellas.
 const sinTildes = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 const ahora = () => Date.now()
 
 const hoyISO = () => {
@@ -89,15 +88,5 @@ async function enCola (items, n, fn) {
   return salida
 }
 
-function reintenta (fn, veces = 3) {
-  return (async () => {
-    let ultimo
-    for (let i = 0; i < veces; i++) {
-      try { return await fn() } catch (e) {
-        ultimo = e
-        await new Promise(r => setTimeout(r, 400 * Math.pow(2, i)))
-      }
-    }
-    throw ultimo
-  })()
-}
+// Los caracteres que MindMap no admite en un nombre: con ellos no se podría enlazar la nota.
+const limpiaNombre = s => s.replace(/[\\/:*?"<>|#^[\]@\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '')

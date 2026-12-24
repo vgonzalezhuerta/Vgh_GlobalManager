@@ -11,7 +11,12 @@ let entradaPuesta = false
 
 const actual = () => PILA[PILA.length - 1]
 
-function registra (nombre, pinta) { PANTALLAS[nombre] = pinta }
+// `fija`: pantallas con un formulario. Un repintado que no ha pedido el usuario las respeta.
+const FIJAS = new Set()
+function registra (nombre, pinta, fija) {
+  PANTALLAS[nombre] = pinta
+  if (fija) FIJAS.add(nombre)
+}
 
 function ve (nombre, arg) {
   if (!PANTALLAS[nombre]) { status('Pantalla desconocida: ' + nombre, true); return }
@@ -66,7 +71,6 @@ function dibuja () {
     ? { id: act.id, valor: act.value, ini: act.selectionStart, fin: act.selectionEnd }
     : null
 
-  $('#lightbox').hidden = true
   $('#atras').hidden = PILA.length < 2
   $$('nav.barra button').forEach(b => {
     b.setAttribute('aria-current', b.dataset.ir === PILA[0].nombre && PILA.length === 1 ? 'page' : 'false')
@@ -96,7 +100,7 @@ function dibuja () {
 // Cada pantalla decide qué hace el botón flotante; si no pone nada, no se ve.
 const ponFab = fn => { actual().fab = fn }
 
-const repinta = () => dibuja()
+const repinta = () => { if (FIJAS.has(actual().nombre)) pintaInsignia(); else dibuja() }
 
 function cabecera (titulo, sub, acciones = '') {
   $('#titulo').innerHTML = esc(titulo) + (sub ? `<span class="sub">${esc(sub)}</span>` : '')
@@ -143,10 +147,10 @@ function atiendeURL () {
     // Un enlace pelado como título se lee fatal; sin el protocolo, al menos se entiende.
     const desdeEnlace = enlace.replace(/^https?:\/\//, '').replace(/\/$/, '')
     const nombre = titulo || cuerpo.split('\n')[0].slice(0, 80) || desdeEnlace || 'Compartido'
-    anadeRapida(nombre, { desc: cuerpo, url: enlace || null })
-    trasCambio()
-    PILA = [{ nombre: 'entrada', arg: null }]
-    status('Añadido a la Entrada.')
+    apunta(nombre, cuerpo === nombre ? '' : cuerpo, false).then(ya => {
+      if (ya) status('Añadido a la Entrada.')
+      repinta()
+    })
     limpia()
     return
   }
@@ -154,7 +158,8 @@ function atiendeURL () {
   const ir = q.get('ir')
   if (!ir) return
   if (ir === 'apuntar') { enfocaRapida = true; PILA = [{ nombre: 'hoy', arg: null }] }
-  else if (PANTALLAS[ir]) PILA = [{ nombre: ir, arg: ir === 'nuevaTarea' ? {} : null }]
+  else if (ir === 'entrada') PILA = [{ nombre: 'lista', arg: rutaEntrada() }]
+  else if (PANTALLAS[ir]) PILA = [{ nombre: ir, arg: null }]
   limpia()
 }
 
@@ -168,9 +173,8 @@ async function arranca () {
   $$('nav.barra button').forEach(b => { b.onclick = () => veRaiz(b.dataset.ir) })
   $('#fab').onclick = () => { const f = actual(); if (f.fab) f.fab() }
 
-  await cargaLocal()
-  await cargaNotas()
-  siembra()
+  await cargaCopia()
+  await buscaViejo()
   atiendeURL()
   dibuja()
 
@@ -190,11 +194,7 @@ async function arranca () {
 
   // Reconectar en silencio: si el navegador quiere confirmación, la banda de inicio
   // ofrece el botón, porque pedir el permiso exige un gesto del usuario.
-  await revisaDormida()
-  if (await reconectaCarpeta(false)) await sincroniza(false)
-  else pintaSync(dormida ? 'error' : 'off')
-  if (await reconectaNotas(false)) await leeNotas()
-  dibuja()
+  await sincroniza(false)
 
   // El acceso directo «Apuntar» enfoca aquí y no al pintar: el arranque vuelve a dibujar
   // después de mirar la carpeta y el foco se perdía en ese segundo repintado. Y va en un
@@ -206,13 +206,10 @@ async function arranca () {
   }
 
   await avisaPendientes()
-  await guardaResumenParaSW()
 
-  // Al volver a la app puede haber escrito el otro dispositivo: se relee la carpeta.
+  // Al volver a la app, MindMap puede haber cambiado las listas.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return
-    if (hayCarpeta()) sincroniza(false)
-    leeNotas()
+    if (document.visibilityState === 'visible' && hayCarpeta()) sincroniza(false)
   })
 }
 

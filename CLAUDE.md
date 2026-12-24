@@ -1,8 +1,19 @@
 # GlobalManager — contexto del proyecto
 
-App instalable (PWA) para llevar tareas, mantenimientos, regalos y compras. Sin backend y
-sin build. Los datos van a una carpeta de Google Drive que elige el usuario, y los
-recordatorios a su Google Calendar. **Sin claves de API ni proyecto de Google Cloud.**
+App instalable (PWA) para ver, editar y crear las listas de tareas del usuario, y abrir sus otras
+apps. Sin backend y sin build. Los recordatorios van a su Google Calendar.
+
+## Fuente de verdad: MindMap
+
+Decisión del usuario, y manda sobre lo demás: **la carpeta Markdown de MindMap es la única fuente
+de verdad, y cada app específica modifica esos archivos a su manera, con un formato
+documentado.** GlobalManager se ocupa de las listas. Por eso:
+
+- No hay tareas, áreas ni listas guardadas dentro de la app. Lo que haya que recordar de una
+  tarea se escribe en su `.md` como texto legible (`FORMATO-datos.md`), no en IndexedDB ni en un
+  archivo propio.
+- Tocar solo las líneas de la tarea que cambia. Lo que no se entiende se conserva tal cual.
+- Cada archivo tiene que seguir leyéndose bien en MindMap. Nada de ids ni marcas invisibles.
 
 ## Restricciones que NO se pueden romper
 
@@ -13,88 +24,54 @@ ninguna:
    escritorio es el segundo escenario, no el primero.
 2. **Sin bundler, sin npm, sin frameworks.** Varios archivos servidos tal cual desde
    GitHub Pages. Se edita, se sube y funciona.
-3. **Tiene que funcionar sin conexión.** El modelo entero vive en IndexedDB y la carpeta
-   es solo el punto de encuentro entre dispositivos. Ninguna pantalla puede exigir red.
+3. **Tiene que funcionar sin conexión.** La carpeta es local y en IndexedDB hay una
+   copia de la última lectura. Ninguna pantalla puede exigir red.
 4. **Nada de OAuth, claves de API ni proyecto de Google Cloud.** Fue una etapa anterior y
    se quitó a propósito: obligaba al usuario a montar una consola de Google para una app
    personal. Si algo parece necesitarlo, es que hay otro camino.
 5. **La carpeta se lee con la File System Access API** (`showDirectoryPicker`). No
-   sustituir por subida de archivos ni por almacenamiento del navegador: el usuario quiere
-   sus archivos en su carpeta de Drive. `.gitignore` bloquea `global.json` y los `*.jpg`.
+   sustituir por subida de archivos ni por almacenamiento del navegador. Las listas no se
+   suben a ningún sitio ni a este repositorio, que es público.
 6. **Español en toda la interfaz**, incluidos los mensajes de error.
-
-## Cómo están los datos
-
-La carpeta que elige el usuario dentro de su Google Drive:
-
-```
-<carpeta elegida>/
-├─ global.json      todo el modelo: áreas, proyectos, módulos, personas y tareas
-└─ foto_*.jpg       una foto por archivo, referenciada por su nombre
-```
-
-Quien sincroniza entre dispositivos es Google Drive. La app solo lee y escribe archivos.
-
-El esquema completo está en `FORMATO-datos.md`; si se cambia el formato, actualizar ese
-documento en el mismo commit.
-
-Tres niveles: **área → proyecto → módulo**. Una tarea lleva siempre `areaId` y, opcionales,
-`projectId` y `moduleId`. No toda área necesita proyectos: las tareas pueden colgar
-directamente de ella. Guardar siempre `areaId` es lo que permite que «todas las tareas del
-área» sea un filtro plano sin recorrer el árbol.
 
 ## Arquitectura
 
 Los scripts se cargan en orden en `index.html` y comparten el ámbito global. **`app.js` va
 antes que las vistas**, porque cada vista se registra al cargarse llamando a `registra()`.
 
-- **`config.js`** — constantes y los ajustes que viven en `localStorage` (id de cliente,
-  hora y antelación del aviso).
-- **`util.js`** — `esc()`, fechas, `sumaISO()`, `sinTildes()`, `enCola()`, `reintenta()`,
-  `status()`.
-- **`store.js`** — el modelo `S`, IndexedDB, `upsert()`/`borra()` (borrado por marca),
-  las consultas, `completa()` y `fusiona()`.
-- **`carpeta.js`** — `showDirectoryPicker()`, el handle recordado en IndexedDB,
-  `sincroniza()` y el volcado de fotos pendientes. `pickerBusy` impide dos selectores a la
-  vez (Chrome falla). Volver a pedir el permiso abre un diálogo y **eso exige un gesto del
-  usuario**: por eso al arrancar solo se consulta (`reconectaCarpeta(false)`) y reconectar
-  es un botón.
-- **`notas.js`** — las listas en Markdown de MindMap: segunda carpeta, lectura de casillas y
-  marcado. Ver «Listas de MindMap».
-- **`calendar.js`** — enlace de plantilla de Google Calendar, generación de `.ics` y el
-  sello que detecta un recordatorio desfasado.
-- **`photos.js`** — reducción a 1600 px, miniaturas de 400 px en IndexedDB, carga perezosa
-  con `IntersectionObserver` y visor.
+- **`config.js`** — constantes, ajustes de `localStorage` y `APPS`, los enlaces a las otras apps.
+- **`util.js`** — `esc()`, fechas, `sumaISO()`, `sinTildes()`, `enCola()`, `limpiaNombre()`, `status()`.
+- **`store.js`** — IndexedDB.
+- **`md.js`** — `leeMd()` y las funciones que modifican el texto de una lista. Puras: texto
+  entra, texto sale. Aquí está todo el formato.
+- **`carpeta.js`** — permiso, `leeTodo()`, `escribeLista()`, `guarda()`, la Entrada y las consultas.
+- **`calendar.js`** — enlace de plantilla de Google Calendar y generación de `.ics`.
 - **`notify.js`** — permisos, aviso agrupado al abrir y registro de `periodicsync`.
-- **`instalar.js`** — captura de `beforeinstallprompt`, botón propio de instalación,
-  diagnóstico de por qué Chrome no la ofrece, y el ciclo de actualización.
+- **`migra.js`** — pasa una vez a listas las tareas del modelo antiguo (hasta la v9). No borra lo
+  viejo. Se podrá quitar cuando el usuario haya migrado todos sus dispositivos.
+- **`instalar.js`** — instalación, diagnóstico y ciclo de actualización.
 - **`app.js`** — pila de navegación, botón atrás, arranque y errores globales.
-- **`views/`** — `comun.js` (fila de tarea compartida), `home.js`, `areas.js`, `task.js`,
-  `notas.js` (listas de MindMap y enlaces a las otras apps), `listas.js` (regalos, compras y personas), `entrada.js` (bandeja y pantalla de mover),
-  `buscar.js`, `ajustes.js`.
+- **`views/`** — `comun.js` (fila de tarea y caja de apuntar), `home.js`, `listas.js` (índice, una
+  lista, su texto y crearla), `tarea.js` (ficha y completar), `buscar.js`, `ajustes.js`.
 
-### La Entrada
+### Leer y escribir
 
-Una tarea con `areaId: null` está **sin clasificar**. No es un caso degradado: es lo que
-permite apuntar algo en dos segundos desde la caja de Hoy y decidir después dónde va.
-`entrada()` las devuelve y `sinFecha()` las excluye a propósito, porque si no saldrían dos
-veces en la misma pantalla. `destinos()` aplana área/proyecto/módulo para poder elegir de un
-toque, y `reasigna()` **solo toca dónde cuelga la tarea**: ni fecha, ni historial, ni
-recordatorio.
-
-### Listas de MindMap
-
-El usuario documenta en Markdown con otra app suya, MindMap, sobre una carpeta local. De ahí se
-leen las casillas `- [ ]`. **La nota es la fuente de verdad**: al marcar solo se cambia ese
-carácter, releyendo antes el archivo, y si la línea ya no se identifica sin dudas no se toca.
-Lo leído vive en `NOTAS` (`meta.notas` en IndexedDB) y **no debe entrar en `S`**: llegaría a
-`global.json` y a Drive, y esas notas no salen del dispositivo. No añadir metadatos a las notas.
-`papelera/`, `archived/` y `adjuntos/` son de MindMap y se saltan.
+- Todo acceso al disco va por `enSerie()`. **No llamar a `enSerie()` ni a `guarda()` desde dentro
+  de la cola**: se bloquea. Un cambio pedido por el usuario es `guarda(() => escribeLista(ruta, fn))`.
+- `fn` recibe el texto **recién leído del disco**, porque MindMap puede haberlo cambiado.
+  `localiza()` busca la tarea por línea y texto; si no hay una coincidencia sin dudas lanza
+  `ListaCambiada`, no se escribe nada y se relee.
+- Al mover entre listas se escribe primero el destino: si falla a medias queda repetida, no perdida.
+- El navegador puede pedir otra vez el permiso, y eso **exige un gesto del usuario**: al arrancar
+  solo se consulta y reconectar es un botón. Mientras, se ve la copia, y lo apuntado o compartido
+  espera en `PEND`. `pickerBusy` impide dos selectores a la vez (Chrome falla).
+- Las pantallas con formulario se registran como fijas (`registra(nombre, fn, true)`): `repinta()`
+  no las toca, para no tragarse lo que se está escribiendo.
 
 ### Las otras apps
 
-`APPS` en `config.js`. En GitHub Pages **todas comparten origen**, y con él cachés, service
-workers, IndexedDB y `localStorage`: borrar solo lo que empiece por `globalmanager-` o `gm_`.
+En GitHub Pages **todas comparten origen**, y con él cachés, service workers, IndexedDB y
+`localStorage`: borrar solo lo que empiece por `globalmanager-` o `gm_`.
 
 ### Accesos directos y compartir
 
@@ -116,18 +93,6 @@ Dos trampas que costaron encontrar y que conviene no reintroducir:
 - El manejador de `controllerchange` **solo recarga si ya había un controlador** al arrancar.
   Sin esa condición, la primera visita se recargaba sola en cuanto el service worker tomaba
   el mando, perdiendo por el camino lo que trajera el acceso directo o el compartir.
-
-### Sincronización
-
-Se guarda primero en local; `SYNC.sucio` marca que hay algo pendiente y `SYNC.mtime`
-recuerda la fecha del archivo que leímos. `sincroniza()` lee `global.json`, y si cambió
-desde la última vez es que escribió el otro dispositivo: **fusiona registro a registro
-quedándose con el `updatedAt` mayor** antes de escribir. Solo escribe si el resultado
-difiere de lo que había, porque reescribir por reescribir hace que Drive vuelva a subir el
-archivo en todos los dispositivos.
-
-Es lo máximo que se puede hacer sin servidor: si se edita la misma tarea en dos sitios sin
-sincronizar en medio, gana la última.
 
 ### El botón atrás
 
@@ -154,9 +119,8 @@ hay:
 - `enlaceEvento(t)` abre Google Calendar con el evento montado y el usuario lo guarda.
 - `ics(tareas)` genera un archivo importable, con horas **flotantes** (sin zona ni `Z`)
   para no tener que meter un bloque `VTIMEZONE` entero.
-- `selloEvento(t)` guarda con qué fecha, hora y periodicidad se abrió el enlace. Si eso
-  cambia, `recordatorioViejo(t)` lo detecta y la ficha avisa: la app no puede modificar ni
-  borrar un evento que ya está en el calendario, así que lo dice en vez de callarse.
+
+La app no puede modificar ni borrar un evento que ya está en el calendario, y la ficha lo dice.
 
 No prometer en la interfaz que la app toca el calendario del usuario. No lo hace.
 
@@ -165,13 +129,13 @@ No prometer en la interfaz que la app toca el calendario del usuario. No lo hace
 `repeat.from` distingue dos cosas que no son la misma:
 
 - `due` — cada N unidades desde la fecha prevista. Se traduce a `RRULE`, va en el enlace
-  y en el `.ics`, y Calendar la repite solo. Si la tarea está muy atrasada, `completa()` avanza la fecha hasta pasar de
+  y en el `.ics`, y Calendar la repite solo. Si la tarea está muy atrasada, `siguienteFecha()` avanza la fecha hasta pasar de
   hoy en vez de dejarla otra vez en el pasado.
 - `done` — cada N unidades desde que se marca. Es la de mantenimiento. **No es expresable
   como `RRULE`**, así que va como evento único que se recrea al completar.
 
-Completar una tarea periódica no la archiva: escribe en `log`, mueve `due` y la deja
-abierta.
+Completar una tarea periódica no la marca: escribe debajo una línea `- ✅ fecha nota`, mueve la
+fecha y la deja abierta.
 
 ### Notificaciones
 
@@ -181,7 +145,7 @@ permitía nunca llegó a producción y el push de verdad necesita un servidor. L
 - **Google Calendar** es el aviso fiable, y por eso el evento no es un extra.
 - Aviso agrupado al abrir la app (`avisaPendientes()`), una vez al día.
 - `periodicsync` en el service worker, que el navegador dispara cuando le parece. Lee un
-  resumen ligero que la app deja en `meta.avisos`, porque ahí no hay token ni modelo.
+  resumen ligero que la app deja en `meta.avisos`, porque ahí no hay acceso a la carpeta.
 
 No prometer en la interfaz avisos que el navegador no puede dar.
 
@@ -221,5 +185,4 @@ pull requests. Es lo que publica GitHub Pages, así que se prueba antes de subir
   lo que el código ya dice.
 - Los textos de interfaz se escapan con `esc()` antes de meterlos en plantillas.
 - Errores: nunca fallar en silencio. `try/catch` y `status()` con un mensaje que diga qué
-  hacer. La excepción es lo que no es un error para el usuario —por ejemplo, no poder
-  crear un evento porque todavía no hay id de cliente—, que se calla.
+  hacer. La excepción es lo que no es un error para el usuario, que se calla.

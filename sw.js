@@ -4,7 +4,7 @@
 // cacheada y el cambio no llega al móvil. Es el error más fácil de cometer aquí, y el
 // único sitio donde se escribe la versión: la insignia de Ajustes se la pregunta al
 // service worker con postMessage('version').
-const VERSION = 'globalmanager-v9'
+const VERSION = 'globalmanager-v10'
 
 const SHELL = [
   './',
@@ -14,20 +14,17 @@ const SHELL = [
   'js/config.js',
   'js/util.js',
   'js/store.js',
+  'js/md.js',
   'js/carpeta.js',
-  'js/notas.js',
   'js/calendar.js',
-  'js/photos.js',
   'js/notify.js',
+  'js/migra.js',
   'js/instalar.js',
   'js/app.js',
   'js/views/comun.js',
-  'js/views/notas.js',
   'js/views/home.js',
-  'js/views/areas.js',
-  'js/views/task.js',
   'js/views/listas.js',
-  'js/views/entrada.js',
+  'js/views/tarea.js',
   'js/views/buscar.js',
   'js/views/ajustes.js',
   'icons/icono-192.png',
@@ -58,7 +55,7 @@ self.addEventListener('activate', e => {
   })())
 })
 
-// Solo se cachea el armazón propio. Los datos no pasan por aquí: viven en la carpeta que
+// Solo se cachea el armazón propio. Las listas no pasan por aquí: viven en la carpeta que
 // el usuario eligió y se leen con la File System Access API, que el service worker no ve.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
@@ -132,7 +129,7 @@ self.addEventListener('notificationclick', e => {
 })
 
 // La app deja un resumen ligero en IndexedDB en cada guardado, porque aquí no se puede
-// cargar el modelo entero ni hablar con Drive sin token.
+// cargar el modelo entero ni leer la carpeta.
 function leeResumen () {
   return new Promise(ok => {
     const r = indexedDB.open('globalmanager', 1)
