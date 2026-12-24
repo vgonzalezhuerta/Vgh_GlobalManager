@@ -56,8 +56,8 @@ async function avisaPendientes () {
     const reg = await navigator.serviceWorker.ready
     await reg.showNotification(titulo, {
       body: cuerpo,
-      icon: 'icons/icon-192.png',
-      badge: 'icons/icon-192.png',
+      icon: 'icons/icono-192.png',
+      badge: 'icons/icono-192.png',
       tag: 'gm-pendientes',
       renotify: true,
       data: { url: './' }

@@ -4,7 +4,7 @@
 // cacheada y el cambio no llega al móvil. Es el error más fácil de cometer aquí, y el
 // único sitio donde se escribe la versión: la insignia de Ajustes se la pregunta al
 // service worker con postMessage('version').
-const VERSION = 'globalmanager-v7'
+const VERSION = 'globalmanager-v8'
 
 const SHELL = [
   './',
@@ -30,8 +30,9 @@ const SHELL = [
   'js/views/entrada.js',
   'js/views/buscar.js',
   'js/views/ajustes.js',
-  'icons/icon-192.png',
-  'icons/icon-512.png'
+  'icons/icono-192.png',
+  'icons/icono-512.png',
+  'icons/icono-maskable-512.png'
 ]
 
 self.addEventListener('install', e => {
@@ -154,8 +155,8 @@ async function avisa () {
     n === 1 ? 'Tienes 1 tarea pendiente' : `Tienes ${n} tareas pendientes`,
     {
       body: res.tareas.slice(0, 4).map(t => t.title).join('\n') + (n > 4 ? `\n…y ${n - 4} más` : ''),
-      icon: 'icons/icon-192.png',
-      badge: 'icons/icon-192.png',
+      icon: 'icons/icono-192.png',
+      badge: 'icons/icono-192.png',
       tag: 'gm-pendientes',
       data: { url: './' }
     })
