@@ -21,6 +21,15 @@ registra('ajustes', () => {
       archivos del sistema; en Windows, la de Google Drive para escritorio. Quien sincroniza es
       Drive, no la app. Usa la misma carpeta en los dos sitios.</p>
 
+    <h2 class="sec">Listas de MindMap</h2>
+    <p class="pista" style="margin-top:0">${hayNotas() || notasDormida
+      ? `Carpeta «${esc(NOTAS.nombre)}» · ${cuentaNotas()} por hacer en ${NOTAS.archivos.length} nota(s).`
+      : 'La carpeta con tus listas en Markdown. Es aparte de la de datos.'}</p>
+    <div class="botones">
+      <button class="boton" id="a-notas">${NOTAS.nombre ? 'Cambiar carpeta' : 'Elegir carpeta de listas'}</button>
+      ${NOTAS.nombre ? '<button class="boton peligro" id="a-notasolvida">Olvidar</button>' : ''}
+    </div>
+
     <h2 class="sec">Recordatorios</h2>
     <div class="dos">
       <label class="campo"><span>Hora por defecto</span>
@@ -92,6 +101,10 @@ registra('ajustes', () => {
     status('Carpeta olvidada.')
     dibuja()
   }
+
+  $('#a-notas').onclick = eligeNotas
+  const olvn = $('#a-notasolvida')
+  if (olvn) olvn.onclick = async () => { await olvidaNotas(); status('Carpeta de listas olvidada. Las notas siguen en ella.'); dibuja() }
 
   $('#a-hora').onchange = e => setHoraDefecto(e.target.value)
   $('#a-aviso').onchange = e => setAvisoDefecto(Number(e.target.value))

@@ -59,6 +59,8 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
   vez (Chrome falla). Volver a pedir el permiso abre un diálogo y **eso exige un gesto del
   usuario**: por eso al arrancar solo se consulta (`reconectaCarpeta(false)`) y reconectar
   es un botón.
+- **`notas.js`** — las listas en Markdown de MindMap: segunda carpeta, lectura de casillas y
+  marcado. Ver «Listas de MindMap».
 - **`calendar.js`** — enlace de plantilla de Google Calendar, generación de `.ics` y el
   sello que detecta un recordatorio desfasado.
 - **`photos.js`** — reducción a 1600 px, miniaturas de 400 px en IndexedDB, carga perezosa
@@ -68,7 +70,7 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
   diagnóstico de por qué Chrome no la ofrece, y el ciclo de actualización.
 - **`app.js`** — pila de navegación, botón atrás, arranque y errores globales.
 - **`views/`** — `comun.js` (fila de tarea compartida), `home.js`, `areas.js`, `task.js`,
-  `listas.js` (regalos, compras y personas), `entrada.js` (bandeja y pantalla de mover),
+  `notas.js` (listas de MindMap y enlaces a las otras apps), `listas.js` (regalos, compras y personas), `entrada.js` (bandeja y pantalla de mover),
   `buscar.js`, `ajustes.js`.
 
 ### La Entrada
@@ -79,6 +81,20 @@ permite apuntar algo en dos segundos desde la caja de Hoy y decidir después dó
 veces en la misma pantalla. `destinos()` aplana área/proyecto/módulo para poder elegir de un
 toque, y `reasigna()` **solo toca dónde cuelga la tarea**: ni fecha, ni historial, ni
 recordatorio.
+
+### Listas de MindMap
+
+El usuario documenta en Markdown con otra app suya, MindMap, sobre una carpeta local. De ahí se
+leen las casillas `- [ ]`. **La nota es la fuente de verdad**: al marcar solo se cambia ese
+carácter, releyendo antes el archivo, y si la línea ya no se identifica sin dudas no se toca.
+Lo leído vive en `NOTAS` (`meta.notas` en IndexedDB) y **no debe entrar en `S`**: llegaría a
+`global.json` y a Drive, y esas notas no salen del dispositivo. No añadir metadatos a las notas.
+`papelera/`, `archived/` y `adjuntos/` son de MindMap y se saltan.
+
+### Las otras apps
+
+`APPS` en `config.js`. En GitHub Pages **todas comparten origen**, y con él cachés, service
+workers, IndexedDB y `localStorage`: borrar solo lo que empiece por `globalmanager-` o `gm_`.
 
 ### Accesos directos y compartir
 

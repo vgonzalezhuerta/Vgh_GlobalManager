@@ -17,11 +17,13 @@ registra('hoy', () => {
 
   const bandeja = entrada()
 
+  const listas = resumenNotas()
+
   let html = banda()
   html += `<div class="rapida">
     <input id="h-rapida" placeholder="Apuntar algo…" autocomplete="off" enterkeyhint="done">
     <button class="boton principal" id="h-add" aria-label="Añadir">+</button>
-  </div>`
+  </div>` + tiraApps()
 
   if (bandeja.length) {
     html += `<h2 class="sec">Entrada · ${bandeja.length} sin clasificar</h2>` +
@@ -30,7 +32,7 @@ registra('hoy', () => {
     html += `<div class="botones"><button class="boton" data-ir="entrada">Clasificar la entrada</button></div>`
   }
 
-  if (!tarde.length && !hoy.length && !prox.length && !suelto.length && !bandeja.length) {
+  if (!tarde.length && !hoy.length && !prox.length && !suelto.length && !bandeja.length && !listas) {
     html += `<div class="vacio"><strong>Nada pendiente</strong>
       Crea un área y empieza a apuntar tareas.</div>`
   } else {
@@ -43,6 +45,7 @@ registra('hoy', () => {
       if (total > suelto.length) html += `<p class="pista">y ${total - suelto.length} más sin fecha, en sus áreas.</p>`
     }
   }
+  html += listas
   pinta(html)
 
   const inp = $('#h-rapida')

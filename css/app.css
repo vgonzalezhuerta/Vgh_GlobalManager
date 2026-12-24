@@ -91,6 +91,16 @@ h2.sec:first-child { margin-top: 4px; }
 .rapida input { flex: 1; }
 .rapida button { width: auto; flex: 0 0 52px; font-size: 1.3rem; padding: 0; }
 
+/* ---------- otras apps ---------- */
+
+.apps { display: flex; gap: 8px; overflow-x: auto; margin: 10px 0 4px; }
+.apps a {
+  flex: 1 0 62px; display: grid; justify-items: center; gap: 2px; padding: 8px 4px;
+  background: var(--papel); border: 1px solid var(--borde); border-radius: var(--radio);
+  color: var(--tinta2); font-size: .7rem; text-decoration: none;
+}
+.apps b { font-size: 1.35rem; font-weight: 400; line-height: 1.2; }
+
 /* ---------- tarjetas ---------- */
 
 .tarjeta {

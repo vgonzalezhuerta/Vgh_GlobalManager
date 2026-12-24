@@ -176,10 +176,12 @@ async function reinstala () {
   status('Borrando la copia guardada…')
   try {
     if ('serviceWorker' in navigator) {
-      for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister()
+      // Solo lo de esta app: el origen es el mismo que el de las demás.
+      const r = await navigator.serviceWorker.getRegistration()
+      if (r) await r.unregister()
     }
     if ('caches' in window) {
-      for (const k of await caches.keys()) await caches.delete(k)
+      for (const k of await caches.keys()) if (k.startsWith('globalmanager-')) await caches.delete(k)
     }
   } catch (e) {
     status('No se pudo limpiar del todo: ' + e.message, true)

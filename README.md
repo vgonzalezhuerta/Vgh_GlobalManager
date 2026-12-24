@@ -99,6 +99,27 @@ devolverla a la bandeja.
 
 ---
 
+## Tus otras apps y tus listas de MindMap
+
+En **Hoy**, bajo la caja de apuntar, están los enlaces a tus otras apps. La lista se cambia en
+`APPS`, dentro de `js/config.js`.
+
+La pestaña **Listas** lee la carpeta de listas que usas en MindMap y junta todo lo que está sin
+marcar, nota por nota. Se elige una vez, en la propia pestaña o en Ajustes, y es aparte de la
+carpeta de datos. Las tareas se escriben en MindMap así:
+
+```markdown
+# Casa
+- [ ] Cambiar el filtro
+- [x] Esto ya está hecho y no sale
+```
+
+Marcar una casilla la marca en el archivo, y MindMap la verá hecha. Las notas sin casillas se
+cuentan al final, para que no parezca que faltan. Estas listas **no se copian a Google Drive**:
+cada dispositivo lee su propia carpeta.
+
+---
+
 ## Accesos directos y compartir (lo más parecido a un widget)
 
 **Los widgets de pantalla de inicio de Android no son posibles en una PWA.** Un widget es un

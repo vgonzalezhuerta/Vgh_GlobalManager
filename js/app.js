@@ -167,6 +167,7 @@ async function arranca () {
   $('#fab').onclick = () => { const f = actual(); if (f.fab) f.fab() }
 
   await cargaLocal()
+  await cargaNotas()
   siembra()
   atiendeURL()
   dibuja()
@@ -190,6 +191,7 @@ async function arranca () {
   await revisaDormida()
   if (await reconectaCarpeta(false)) await sincroniza(false)
   else pintaSync(dormida ? 'error' : 'off')
+  if (await reconectaNotas(false)) await leeNotas()
   dibuja()
 
   // El acceso directo «Apuntar» enfoca aquí y no al pintar: el arranque vuelve a dibujar
@@ -206,7 +208,9 @@ async function arranca () {
 
   // Al volver a la app puede haber escrito el otro dispositivo: se relee la carpeta.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && hayCarpeta()) sincroniza(false)
+    if (document.visibilityState !== 'visible') return
+    if (hayCarpeta()) sincroniza(false)
+    leeNotas()
   })
 }
 

@@ -4,7 +4,7 @@
 // cacheada y el cambio no llega al móvil. Es el error más fácil de cometer aquí, y el
 // único sitio donde se escribe la versión: la insignia de Ajustes se la pregunta al
 // service worker con postMessage('version').
-const VERSION = 'globalmanager-v6'
+const VERSION = 'globalmanager-v7'
 
 const SHELL = [
   './',
@@ -15,12 +15,14 @@ const SHELL = [
   'js/util.js',
   'js/store.js',
   'js/carpeta.js',
+  'js/notas.js',
   'js/calendar.js',
   'js/photos.js',
   'js/notify.js',
   'js/instalar.js',
   'js/app.js',
   'js/views/comun.js',
+  'js/views/notas.js',
   'js/views/home.js',
   'js/views/areas.js',
   'js/views/task.js',
@@ -46,7 +48,11 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k)
+    // Las cachés son de todo el origen y en GitHub Pages lo comparten las demás apps:
+    // sin mirar el prefijo, actualizar esta las dejaba a ellas sin modo sin conexión.
+    for (const k of await caches.keys()) {
+      if (k.startsWith('globalmanager-') && k !== VERSION) await caches.delete(k)
+    }
     await self.clients.claim()
   })())
 })
