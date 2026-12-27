@@ -27,13 +27,20 @@ formato, hay que actualizar este documento en el mismo commit.
 | Hora | `⏰ HH:MM`. Sin ella, la hora por defecto de Ajustes |
 | Repetición | `🔁 cada [N] día(s), semana(s), mes(es) o año(s)`, y opcional `desde que se hace` |
 | Detalles | lo que hay debajo con más sangría: texto, enlaces, imágenes, puntos |
+| Tarea encadenada | punto `- 🔗 [[Lista#Apartado\|tarea]]` debajo de la tarea, antes de las subtareas |
 | Historial | puntos `- ✅ AAAA-MM-DD nota` debajo de la tarea, el último arriba |
 
 - Lo que no se reconoce se queda en el texto de la tarea y se conserva al guardar.
 - La cabecera YAML y los bloques de código no se miran.
 - Una tarea que se repite no se marca: al completarla se apunta en su historial y se mueve `📅`.
+- Una tarea encadenada sigue en su lista: el enlace solo la señala, y su estado se lee de ella. Se la busca por lista,
+  apartado y texto; al cambiarla o moverla desde la app se corrigen los enlaces que la señalan. Si se cambia desde MindMap y
+  no queda otra igual, la ficha avisa de que ya no está.
+- Un encabezado con sangría debajo de una tarea es parte de sus detalles, no un apartado.
 - Lo apuntado deprisa va a `Entrada.md`, en la raíz de la carpeta.
-- `papelera/`, `archived/` y `adjuntos/` son de MindMap y no se leen.
+- Las listas borradas van a `.papelera/`, con punto para que MindMap no la enseñe. Hasta la v13 era `papelera/`: al abrir la
+  app se pasa sola a la nueva.
+- No se leen `papelera/`, `archived/`, `adjuntos/` ni lo que empieza por punto.
 
 ## Lo que se guarda en el dispositivo
 
@@ -44,5 +51,6 @@ En IndexedDB (`globalmanager`, almacén `meta`), nada que no se pueda rehacer sa
 | `notasRoot` | el handle de la carpeta |
 | `listas` | copia de la última lectura, para verla sin permiso |
 | `pendEntrada` | apuntes que esperan a poder escribirse en `Entrada.md` |
+| `mapaRoot`, `mapa` | la carpeta entera de MindMap, si se elige, y los nombres de sus notas, para enlazarlas |
 | `avisos` | resumen para las notificaciones del service worker |
 | `modelo`, `root`, `migrando`, `migrado` | la versión anterior (`global.json`) y su paso a listas |

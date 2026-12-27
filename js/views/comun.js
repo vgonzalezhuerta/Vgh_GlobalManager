@@ -19,8 +19,17 @@ function etiquetas (t) {
   if (t.repeat) out.push(`<span class="etq per">${esc(fmtPeriodo(t.repeat))}</span>`)
   if (t.priority === 2) out.push('<span class="etq pri2">urgente</span>')
   if (t.priority === 1) out.push('<span class="etq hoy">alta</span>')
+  const hijas = t.bloque ? leeMd(t.bloque).tareas.concat(cadenasDe(t.bloque).map(buscaCadena).filter(Boolean)) : []
+  if (hijas.length) out.push(`<span class="etq">${hijas.filter(h => h.hecha).length}/${hijas.length}</span>`)
   return out.join('')
 }
+
+// Lo de debajo de la tarea, en texto corrido. Las encadenadas, con su estado.
+const detalleDe = t => t.detalle.split('\n').map(l => {
+  const c = leeCadena(l)
+  const h = c && buscaCadena(c)
+  return c ? `🔗 ${c.titulo}${h && h.hecha ? ' ✓' : ''}` : limpiaMd(l) && l.replace(l.trim(), () => limpiaMd(l))
+}).join('\n')
 
 function filaTarea (t, opts = {}) {
   const et = etiquetas(t)
@@ -33,7 +42,7 @@ function filaTarea (t, opts = {}) {
       <span class="tit">${esc(t.title)}</span>
       ${opts.ruta ? `<span class="meta">${esc(rutaDe(t))}</span>` : ''}
       ${et ? `<span class="meta">${et}</span>` : ''}
-      ${opts.detalle && t.detalle ? `<span class="detalle">${esc(limpiaMd(t.detalle))}</span>` : ''}
+      ${opts.detalle && t.detalle ? `<span class="detalle">${esc(detalleDe(t))}</span>` : ''}
     </span>
     ${opts.asa ? '<span class="asa" data-asa title="Arrastrar" aria-hidden="true">⠿</span>' : ''}
   </div>`

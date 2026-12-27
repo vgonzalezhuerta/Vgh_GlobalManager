@@ -33,7 +33,16 @@ function veRaiz (nombre) {
   dibuja()
 }
 
+// Las pantallas con formulario ponen `sucia` en su entrada de la pila: dice si se perdería algo.
+function puedeSalir () {
+  const p = actual()
+  if (p.sucia && p.sucia() && !confirm('Tienes cambios sin guardar. ¿Salir sin guardarlos?')) return false
+  p.sucia = null
+  return true
+}
+
 function atras () {
+  if (!puedeSalir()) return
   if (PILA.length > 1) PILA.pop()
   sincronizaHistorial()
   dibuja()
@@ -54,8 +63,12 @@ function sincronizaHistorial () {
 window.addEventListener('popstate', () => {
   if (!entradaPuesta) return    // era la vuelta que hemos provocado nosotros
   entradaPuesta = false
+  // Con un diálogo abierto, atrás cierra solo el diálogo.
+  const d = $('dialog[open]')
+  if (d) { d.close(); sincronizaHistorial(); return }
   if (PILA.length > 1) {
-    PILA.pop()
+    if (puedeSalir()) PILA.pop()
+    else { sincronizaHistorial(); return }
     sincronizaHistorial()
     dibuja()
   }
@@ -170,10 +183,11 @@ async function arranca () {
   $('#sync').onclick = () => sincroniza(true)
   $('#status').onclick = limpiaStatus
   $('#ver').onclick = () => { if (hayNueva) aplicaActualizacion(); else buscaActualizacion() }
-  $$('nav.barra button').forEach(b => { b.onclick = () => veRaiz(b.dataset.ir) })
+  $$('nav.barra button').forEach(b => { b.onclick = () => { if (puedeSalir()) veRaiz(b.dataset.ir) } })
   $('#fab').onclick = () => { const f = actual(); if (f.fab) f.fab() }
 
   await cargaCopia()
+  await cargaMapa()
   await buscaViejo()
   atiendeURL()
   dibuja()

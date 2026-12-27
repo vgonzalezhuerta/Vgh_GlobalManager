@@ -17,6 +17,13 @@ registra('ajustes', () => {
       MindMap. La app no los copia a ningún sitio. Para verlos en otro dispositivo o tener una copia de
       seguridad, tiene que sincronizar o copiar esa carpeta otro programa.</p>
 
+    <h2 class="sec">Carpeta de MindMap</h2>
+    <p class="pista" style="margin-top:0">${MAPA.nombre
+      ? `«${esc(MAPA.nombre)}» · ${MAPA.notas.length} notas. Solo se lee, para poder enlazarlas.`
+      : 'Elige la carpeta entera de MindMap si quieres enlazar tus tareas con cualquier nota o sección. Solo se lee.'}</p>
+    <div class="botones"><button class="boton" id="a-mapa">${MAPA.nombre ? 'Cambiar carpeta' : 'Elegir carpeta'}</button>
+      ${MAPA.nombre ? '<button class="boton" id="a-mapa-no">Olvidar</button>' : ''}</div>
+
     <h2 class="sec">Recordatorios</h2>
     <div class="dos">
       <label class="campo"><span>Hora por defecto</span>
@@ -74,6 +81,9 @@ registra('ajustes', () => {
       dibuja()
     }
   }
+
+  $('#a-mapa').onclick = async () => { if (await eligeMapa()) dibuja() }
+  if (MAPA.nombre) $('#a-mapa-no').onclick = async () => { await olvidaMapa(); dibuja() }
 
   $('#a-hora').onchange = e => setHoraDefecto(e.target.value)
   $('#a-aviso').onchange = e => setAvisoDefecto(Number(e.target.value))

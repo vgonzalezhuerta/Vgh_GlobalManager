@@ -78,7 +78,8 @@ function leeMd (texto, ruta = '') {
       continue
     }
     if (c) { cerca = c[1]; continue }
-    const h = RE_TITULO.exec(L[i])
+    // Un título dentro de los detalles de una tarea es texto suyo: no empieza un apartado.
+    const h = i >= hasta && RE_TITULO.exec(L[i])
     if (h) {
       const s = { linea: i, nivel: h[1].length, nombre: limpiaMd(h[2]), crudoNombre: h[2] }
       if (s.nivel === 1 && !md.titulo && !md.secciones.length && !md.tareas.length) md.titulo = s
@@ -265,6 +266,18 @@ function editaTarea (texto, ref, d) {
   return md.L.join('\n')
 }
 
+// Solo lo que hay debajo: la línea de la tarea se queda exactamente igual.
+function cambiaBloque (texto, ref, bloque) {
+  const md = leeMd(texto)
+  const t = localiza(md, ref)
+  if (bloque === t.bloque) return texto
+  const nuevas = montaTarea({ crudoTitulo: '', bloque }, t.prefijo, t.hecha, md.eol).slice(1)
+  if (t.fin === md.L.length) nuevas.push('')
+  if (md.eol && !md.L[t.linea].endsWith(md.eol)) md.L[t.linea] += md.eol
+  md.L.splice(t.linea + 1, t.fin - t.linea - 1, ...nuevas)
+  return md.L.join('\n')
+}
+
 // Marcar cambia un solo carácter. Devuelve también la línea, para poder seguir enseñándola.
 function marcaTarea (texto, ref) {
   const { L, tareas } = leeMd(texto)
@@ -289,6 +302,68 @@ function completaPeriodica (texto, ref, nota) {
   return editaTarea(texto, ref, Object.assign({}, t, {
     due: siguienteFecha(t), bloque: hecho + (t.bloque ? '\n' + t.bloque : '')
   }))
+}
+
+/* ---------- subtareas y tareas encadenadas ---------- */
+
+// Una tarea encadenada es un punto con un enlace normal de MindMap: `- 🔗 [[Lista#Apartado|tarea]]`.
+const RE_CADENA = /^([-*+]\s+)🔗\s*\[\[([^\]|#\n]+)(?:#([^\]|\n]*))?\|([^\]\n]+)\]\]\s*$/u
+const leeCadena = l => {
+  const m = RE_CADENA.exec(l)
+  return m && { prefijo: m[1], destino: m[2].trim(), sec: (m[3] || '').trim(), titulo: m[4].trim() }
+}
+const cadenasDe = bloque => bloque.split('\n')
+  .map((l, linea) => { const c = leeCadena(l); return c && Object.assign(c, { linea }) }).filter(Boolean)
+
+// Lo que no cabe en un enlace: con esos caracteres MindMap no lo reconocería.
+const textoEnlace = s => limpiaMd(s).replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim()
+const anclaEnlace = s => /[[\]|#]/.test(s || '') ? '' : (s || '').trim()
+const enlaceA = (destino, sec, titulo) => {
+  const a = anclaEnlace(sec)
+  const t = textoEnlace(titulo || '')
+  return `[[${destino}${a ? '#' + a : ''}${t ? '|' + t : ''}]]`
+}
+
+const esHistorial = l => /^[-*+]\s+✅/u.test(l)
+function meteEnBloque (bloque, en, linea) {
+  const L = bloque.trim() ? bloque.trimEnd().split('\n') : []
+  L.splice(Math.min(en, L.length), 0, linea)
+  return L.join('\n')
+}
+
+// Las encadenadas van juntas y antes de la primera subtarea: detrás, la sangría las haría
+// parecer texto suelto de la lista.
+function meteCadena (bloque, enlace) {
+  const L = bloque.split('\n')
+  const cs = cadenasDe(bloque)
+  const i = L.findIndex(l => esHistorial(l) || (RE_CASILLA.test(l) && !sangria(l)))
+  return meteEnBloque(bloque, cs.length ? cs[cs.length - 1].linea + 1 : i < 0 ? L.length : i, '- 🔗 ' + enlace)
+}
+
+function meteSubtarea (bloque, titulo) {
+  const ts = leeMd(bloque).tareas.filter(t => !sangria(t.crudo))
+  const L = bloque.split('\n')
+  const i = L.findIndex(esHistorial)
+  const cs = cadenasDe(bloque)
+  return meteEnBloque(bloque, ts.length ? ts[ts.length - 1].fin
+    : cs.length ? cs[cs.length - 1].linea + 1 : i < 0 ? L.length : i, '- [ ] ' + titulo.replace(/\s+/g, ' ').trim())
+}
+
+// `fn` recibe cada encadenada y devuelve su enlace nuevo, o nada para dejarla igual.
+function cambiaCadenas (texto, fn) {
+  return texto.split('\n').map(l => {
+    const margen = /^\s*/.exec(l)[0]
+    const c = leeCadena(l.slice(margen.length))
+    const n = c && fn(c)
+    return n ? margen + c.prefijo + '🔗 ' + n + (l.endsWith('\r') ? '\r' : '') : l
+  }).join('\n')
+}
+
+// Al cambiar el nombre de un apartado, los `[[Lista#Apartado]]` de las demás listas.
+function cambiaEnlacesSeccion (texto, esLaLista, viejo, nuevo) {
+  return texto.replace(/\[\[([^\]|#\n]+)#([^\]|\n]+)(?=[\]|])/g, (todo, dest, sec) =>
+    esLaLista(dest.trim()) && limpiaMd(sec).toLowerCase() === viejo.toLowerCase()
+      ? '[[' + dest + (anclaEnlace(nuevo) ? '#' + anclaEnlace(nuevo) : '') : todo)
 }
 
 function ponCasillas (texto) {

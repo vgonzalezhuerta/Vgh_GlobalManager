@@ -92,7 +92,13 @@ seguridad, otro programa tiene que sincronizar o copiar esa carpeta.
 - **Buscar** — en tareas, detalles e historial de todas las listas.
 
 Al renombrar una lista se corrigen los enlaces `[[…]]` de las demás listas de la carpeta; si la enlazas
-desde notas de fuera, renómbrala en MindMap. Una lista borrada pasa a la subcarpeta `papelera/`.
+desde notas de fuera, renómbrala en MindMap. Una lista borrada pasa a la subcarpeta `.papelera/`, que
+MindMap no enseña.
+
+**Dentro de una tarea** se pueden añadir subtareas y encadenar otras que ya existen: la encadenada sigue en
+su lista y aquí se ve si está hecha. La descripción tiene botones de Markdown y una vista de cómo queda.
+Con **[[ ]] MindMap** se enlaza cualquier nota o sección; para que salgan todas, y no solo tus listas, elige
+la carpeta entera de MindMap (solo se lee).
 
 Las fechas, repeticiones y prioridades se escriben en la propia línea, y el historial debajo:
 

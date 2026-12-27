@@ -15,6 +15,8 @@ let pickerBusy = false
 const ENTRADA = 'Entrada.md'
 // Las carpetas que MindMap usa por su cuenta.
 const FUERA = ['papelera', 'archived', 'adjuntos']
+// Con punto delante, para que MindMap no la enseñe en su lista.
+const PAPELERA = '.papelera'
 
 const haySelector = () => typeof window.showDirectoryPicker === 'function'
 const hayCarpeta = () => !!raiz
@@ -158,6 +160,7 @@ async function sincroniza (interactivo) {
   try {
     await enSerie(leeTodo)
     await vuelcaPend()
+    await enSerie(escondePapelera)
     pintaSync('ok')
     if (interactivo) status('Listas al día.')
   } catch (e) {
@@ -283,20 +286,54 @@ async function renombraLista (ruta, nueva) {
   }
 }
 
-// Como MindMap, borrar es mover a papelera/. Devuelve cómo deshacerlo.
+async function nombreLibreEn (dir, nombre) {
+  let n = nombre
+  for (let i = 2; ; i++) {
+    try { await dir.getFileHandle(n) } catch (e) { if (e.name === 'NotFoundError') return n; throw e }
+    n = nombre.replace(/(\.[^.]*)?$/, x => ' ' + i + x)
+  }
+}
+
+// Hasta la v13 la papelera iba sin punto y salía en MindMap. Se pasa archivo a archivo: se
+// copia, se comprueba y solo entonces se borra el de antes.
+async function escondePapelera () {
+  if (!raiz) return
+  let vieja
+  try { vieja = await raiz.getDirectoryHandle('papelera') } catch (e) {
+    if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') return
+    throw e
+  }
+  const pasa = async (de, partes) => {
+    const a = await dirDe(partes, true)
+    const dentro = []
+    for await (const x of de.entries()) dentro.push(x)
+    for (const [nombre, h] of dentro) {
+      if (h.kind === 'directory') { await pasa(h, [...partes, nombre]); await de.removeEntry(nombre); continue }
+      const f = await h.getFile()
+      const n = await nombreLibreEn(a, nombre)
+      await escribeBlob(a, n, f)
+      if ((await (await a.getFileHandle(n)).getFile()).size !== f.size) throw new Error('no se pudo copiar bien ' + nombre)
+      await de.removeEntry(nombre)
+    }
+  }
+  try {
+    await pasa(vieja, [PAPELERA])
+    await raiz.removeEntry('papelera')
+  } catch (e) {
+    status('La carpeta «papelera» sigue a la vista en MindMap, sin perder nada: ' + e.message + '. Se volverá a intentar.', true)
+  }
+}
+
+// Como MindMap, borrar es mover a la papelera. Devuelve cómo deshacerlo.
 async function borraLista (ruta) {
   let texto
   let copia
   const ok = await guarda(async () => {
     await escribeLista(ruta, x => { texto = x; return x })
-    const partes = ['papelera', ...ruta.split('/')]
+    const partes = [PAPELERA, ...ruta.split('/')]
     const nombre = partes.pop()
     const dir = await dirDe(partes, true)
-    let n = nombre
-    for (let i = 2; ; i++) {
-      try { await dir.getFileHandle(n) } catch (e) { if (e.name === 'NotFoundError') break; throw e }
-      n = `${sinMd(nombre)} ${i}.md`
-    }
+    const n = await nombreLibreEn(dir, nombre)
     await escribeBlob(dir, n, texto)
     copia = { dir, n }
     await quitaArchivo(ruta)
@@ -311,6 +348,64 @@ async function borraLista (ruta) {
       repinta()
     }
   }
+}
+
+/* ---------- tareas encadenadas ---------- */
+
+const clave = s => s.normalize('NFC').toLowerCase()
+
+// A qué lista lleva `[[destino]]`, con las reglas de MindMap: el nombre o el final de la ruta.
+function buscaLista (destino) {
+  const d = clave(sinMd(destino)).replace(/^\/+/, '')
+  return LISTAS.archivos.find(a => clave(sinMd(a.ruta)) === d) ||
+    LISTAS.archivos.find(a => clave(sinMd(a.ruta)).endsWith('/' + d)) || null
+}
+
+const destinoLista = ruta => {
+  const n = nombreLista(ruta)
+  return LISTAS.archivos.filter(a => clave(nombreLista(a.ruta)) === clave(n)).length > 1 ? sinMd(ruta) : n
+}
+
+const mismoTitulo = (t, titulo) => clave(textoEnlace(t.title)) === clave(textoEnlace(titulo))
+const enlaceTarea = (ruta, sec, titulo) => enlaceA(destinoLista(ruta), sec ? sec.crudoNombre : '', titulo)
+const enlaceDe = t => enlaceTarea(t.ruta, listaDe(t.ruta).md.secciones.find(s => s.linea === t.seccionLinea), t.title)
+
+// Como no hay ids, se busca por lista, apartado y texto. Si se movió desde MindMap, vale la
+// única que se llame igual en cualquier otra lista.
+function buscaCadena (c) {
+  const a = buscaLista(c.destino)
+  const suyas = a ? a.md.tareas.filter(t => mismoTitulo(t, c.titulo)) : []
+  const sec = clave(limpiaMd(c.sec))
+  const t = suyas.find(x => clave(x.seccion) === sec && !x.hecha) || suyas.find(x => clave(x.seccion) === sec) ||
+    suyas.find(x => !x.hecha) || suyas[0]
+  if (t) return t
+  const otras = todas().filter(x => mismoTitulo(x, c.titulo))
+  return otras.length === 1 ? otras[0] : null
+}
+
+const igualTarea = (a, b) => !!a && !!b && a.ruta === b.ruta && a.linea === b.linea
+const quienEncadena = t => todas().filter(x => x.bloque.includes('🔗') && cadenasDe(x.bloque).some(c => igualTarea(buscaCadena(c), t)))
+
+// Hay que llamarla antes de cambiar la tarea, que es cuando los enlaces aún la encuentran. Lo
+// que devuelve los corrige después; las dos cosas, dentro del mismo `guarda()`.
+function siguenCadenas (t) {
+  const suyos = new Set()
+  const clv = c => JSON.stringify([c.destino, c.sec, c.titulo])
+  for (const a of LISTAS.archivos) {
+    if (a.texto.includes('🔗')) cambiaCadenas(a.texto, c => { if (igualTarea(buscaCadena(c), t)) suyos.add(clv(c)) })
+  }
+  return async (ruta, sec, titulo) => {
+    if (!suyos.size) return
+    const cambia = x => cambiaCadenas(x, c => suyos.has(clv(c)) ? enlaceTarea(ruta, sec, titulo) : null)
+    for (const a of LISTAS.archivos.slice()) if (cambia(a.texto) !== a.texto) await escribeLista(a.ruta, cambia)
+  }
+}
+
+async function cambiaNombreSeccion (ruta, sec, nombre) {
+  const es = d => { const a = buscaLista(d); return !!a && a.ruta === ruta }
+  await escribeLista(ruta, x => renombraSeccion(x, sec, nombre))
+  const cambia = x => cambiaEnlacesSeccion(x, es, sec.nombre, nombre)
+  for (const a of LISTAS.archivos.slice()) if (cambia(a.texto) !== a.texto) await escribeLista(a.ruta, cambia)
 }
 
 /* ---------- la Entrada ---------- */

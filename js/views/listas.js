@@ -146,7 +146,7 @@ registra('seccion', ({ ruta, sec }) => {
       status('Ya hay una sección con ese nombre en la lista.', true)
       return
     }
-    if (!await guarda(() => escribeLista(ruta, x => sec ? renombraSeccion(x, sec, nombre) : nuevaSeccion(x, nombre)))) return
+    if (!await guarda(() => sec ? cambiaNombreSeccion(ruta, sec, nombre) : escribeLista(ruta, x => nuevaSeccion(x, nombre)))) return
     status(sec ? 'Sección cambiada.' : 'Sección creada.')
     atras()
   }
@@ -170,16 +170,15 @@ registra('editaLista', ruta => {
   const b = BORRADORES.get(ruta) || { base: a.texto, texto: a.texto }
   cabecera(nombreLista(ruta), 'Texto en Markdown')
   pinta(`${BORRADORES.has(ruta) ? '<p class="pista" style="margin-top:0">Recuperado lo que dejaste sin guardar.</p>' : ''}
-    <textarea class="md" id="e-txt" spellcheck="false" aria-label="Texto de la lista"></textarea>
+    ${editorMd('e-txt', b.texto, { alto: true, etiqueta: 'Texto de la lista' })}
     <div class="botones"><button class="boton principal" id="e-ok">Guardar</button>
       <button class="boton" id="e-no">Descartar</button></div>
     <p class="pista"><code>## Apartado</code> · <code>- [ ] tarea</code> · <code>📅 2027-03-01</code> ·
       <code>⏰ 18:30</code> · <code>🔁 cada 6 meses</code></p>`)
-  const txt = $('#e-txt')
-  txt.value = b.texto
+  const txt = cableaEditor('e-txt')
   // El textarea normaliza los saltos de línea; se devuelven los del archivo al guardar.
   const conEol = s => a.md.eol ? s.replace(/\r?\n/g, '\r\n') : s
-  txt.oninput = () => BORRADORES.set(ruta, { base: b.base, texto: txt.value })
+  txt.addEventListener('input', () => BORRADORES.set(ruta, { base: b.base, texto: txt.value }))
   $('#e-no').onclick = () => { BORRADORES.delete(ruta); atras() }
   $('#e-ok').onclick = async () => {
     const nuevo = conEol(txt.value)
@@ -197,6 +196,15 @@ registra('editaLista', ruta => {
 }, true)
 
 /* ---------- crear, renombrar, borrar ---------- */
+
+// Abre una lista en un apartado, que puede estar plegado.
+function abreLista (ruta, sec) {
+  const s = sec && listaDe(ruta).md.secciones.find(x => clave(x.nombre) === clave(limpiaMd(sec)))
+  if (s) ponPlegadas([clavePlegada(ruta, s)], false)
+  ve('lista', ruta)
+  const el = s && $(`[data-sec="${s.linea}"]`)
+  if (el) el.scrollIntoView()
+}
 
 // Con `ruta` cambia esa lista; sin ella crea una.
 registra('formLista', ruta => {
@@ -243,7 +251,7 @@ registra('formLista', ruta => {
   $('#n-texto').onclick = () => { PILA.pop(); ve('editaLista', ruta) }
   $('#n-borrar').onclick = async () => {
     const n = quedan(listaDe(ruta))
-    if (!confirm(`¿Borrar la lista «${nombreLista(ruta)}»${n ? `, con ${n} por hacer` : ''}? Pasa a la carpeta «papelera».`)) return
+    if (!confirm(`¿Borrar la lista «${nombreLista(ruta)}»${n ? `, con ${n} por hacer` : ''}? Pasa a la carpeta oculta «.papelera».`)) return
     const vuelta = await borraLista(ruta)
     if (!vuelta) return
     PILA = PILA.filter(p => p.arg !== ruta)

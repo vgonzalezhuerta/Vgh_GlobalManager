@@ -101,12 +101,18 @@ function arrastra (cont, ruta, apartados, asa, ini) {
 // Devuelve los cambios hechos en los archivos, o false si no se pudo.
 function llevaTarea (t, ruta, sec, antes = null) {
   return guarda(async () => {
-    if (ruta === t.ruta) { await escribeLista(ruta, x => mueveTarea(x, t, sec, antes)); return }
+    const sigue = siguenCadenas(t)
+    if (ruta === t.ruta) {
+      await escribeLista(ruta, x => mueveTarea(x, t, sec, antes))
+      await sigue(ruta, sec, t.title)
+      return
+    }
     // Primero el destino: si algo falla a medias queda repetida, nunca perdida.
     let lineas
     await escribeLista(t.ruta, x => { lineas = cortaTarea(x, t).lineas; return x })
     await escribeLista(ruta, x => meteLineas(x, sec, null, lineas))
     await escribeLista(t.ruta, x => quitaTarea(x, t))
+    await sigue(ruta, sec, t.title)
   })
 }
 

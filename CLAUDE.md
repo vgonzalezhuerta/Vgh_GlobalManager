@@ -47,13 +47,15 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
 - **`md.js`** — `leeMd()` y las funciones que modifican el texto de una lista. Puras: texto
   entra, texto sale. Aquí está todo el formato.
 - **`carpeta.js`** — permiso, `leeTodo()`, `escribeLista()`, `guarda()`, la Entrada y las consultas.
+- **`vista.js`** — Markdown → HTML con las reglas de MindMap. Pura; todo pasa por `esc()`.
+- **`mapa.js`** — la carpeta entera de MindMap, opcional y solo de lectura, para enlazar sus notas y secciones.
 - **`calendar.js`** — enlace de plantilla de Google Calendar y generación de `.ics`.
 - **`notify.js`** — permisos, aviso agrupado al abrir y registro de `periodicsync`.
 - **`migra.js`** — pasa una vez a listas las tareas del modelo antiguo (hasta la v9). No borra lo
   viejo. Se podrá quitar cuando el usuario haya migrado todos sus dispositivos.
 - **`instalar.js`** — instalación, diagnóstico y ciclo de actualización.
 - **`app.js`** — pila de navegación, botón atrás, arranque y errores globales.
-- **`views/`** — `comun.js` (fila de tarea y caja de apuntar), `home.js`, `listas.js` (índice, una
+- **`views/`** — `comun.js` (fila de tarea y caja de apuntar), `editor.js` (botones de Markdown, vista y diálogos), `home.js`, `listas.js` (índice, una
   lista, su texto, crear/renombrar/borrar listas y secciones), `arrastre.js` (mover tareas),
   `tarea.js` (ficha y completar), `buscar.js`, `ajustes.js`.
 
@@ -68,7 +70,7 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
   acaba en el siguiente encabezado, sea del nivel que sea. Plegarla es estado del dispositivo
   (`gm_plegadas`), no de la nota.
 - `guarda()` devuelve los cambios; con `deshaz(cambios)` se pone «Deshacer» en el aviso. Todo lo que
-  borre o mueva debe ofrecerlo. Borrar una lista la mueve a `papelera/`, como MindMap.
+  borre o mueva debe ofrecerlo. Borrar una lista la mueve a `.papelera/`, como MindMap.
 - Durante un arrastre `repinta()` no hace nada: cambiar el DOM cortaría el gesto.
 - Al mover entre listas se escribe primero el destino: si falla a medias queda repetida, no perdida.
 - El navegador puede pedir otra vez el permiso, y eso **exige un gesto del usuario**: al arrancar
@@ -77,10 +79,22 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
 - Las pantallas con formulario se registran como fijas (`registra(nombre, fn, true)`): `repinta()`
   no las toca, para no tragarse lo que se está escribiendo.
 
+### Tareas encadenadas y enlaces
+
+- Una encadenada es un punto `- 🔗 [[Lista#Apartado|tarea]]`: un enlace normal, sin ids. Todo lo que cambie el texto o el sitio
+  de una tarea debe llamar antes a `siguenCadenas(t)` y después a lo que devuelve, dentro del mismo `guarda()`.
+- En la ficha, tocar una subtarea o una cadena se guarda al momento (`cambiaBloque`); los demás campos esperan a «Guardar».
+  Las pantallas con formulario ponen `sucia` en su entrada de `PILA`, y para salir de ellas se pasa por `puedeSalir()`.
+- MindMap se abre con `#abre=Nota#Sección` (`urlMindMap`). **Siempre tras la almohadilla**: en `?…` el nombre de la nota
+  llegaría al servidor de GitHub.
+
 ### Las otras apps
 
 En GitHub Pages **todas comparten origen**, y con él cachés, service workers, IndexedDB y
 `localStorage`: borrar solo lo que empiece por `globalmanager-` o `gm_`.
+
+Las carpetas propias de cada app llevan punto delante (`.papelera/`; en Casas, también `.adjuntos/` y `.copias/`) para que
+MindMap no las enseñe.
 
 ### Accesos directos y compartir
 
