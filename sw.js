@@ -4,7 +4,7 @@
 // cacheada y el cambio no llega al móvil. Es el error más fácil de cometer aquí, y el
 // único sitio donde se escribe la versión: la insignia de Ajustes se la pregunta al
 // service worker con postMessage('version').
-const VERSION = 'globalmanager-v14'
+const VERSION = 'globalmanager-v15'
 
 const SHELL = [
   './',
@@ -15,6 +15,7 @@ const SHELL = [
   'js/util.js',
   'js/store.js',
   'js/md.js',
+  'js/junta.js',
   'js/vista.js',
   'js/carpeta.js',
   'js/mapa.js',

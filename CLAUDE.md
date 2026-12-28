@@ -46,6 +46,7 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
 - **`store.js`** — IndexedDB.
 - **`md.js`** — `leeMd()` y las funciones que modifican el texto de una lista. Puras: texto
   entra, texto sale. Aquí está todo el formato.
+- **`junta.js`** — junta una lista con su copia en conflicto de Syncthing. Pura.
 - **`carpeta.js`** — permiso, `leeTodo()`, `escribeLista()`, `guarda()`, la Entrada y las consultas.
 - **`vista.js`** — Markdown → HTML con las reglas de MindMap. Pura; todo pasa por `esc()`.
 - **`mapa.js`** — la carpeta entera de MindMap, opcional y solo de lectura, para enlazar sus notas y secciones.
@@ -71,6 +72,9 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
   (`gm_plegadas`), no de la nota.
 - `guarda()` devuelve los cambios; con `deshaz(cambios)` se pone «Deshacer» en el aviso. Todo lo que
   borre o mueva debe ofrecerlo. Borrar una lista la mueve a `.papelera/`, como MindMap.
+- La carpeta la sincroniza Syncthing. Sus copias `*.sync-conflict-*.md` no son listas: `recorre()` las aparta en `CONFLICTOS`,
+  Hoy lo avisa y `resuelveConflicto()` las junta **solo si el usuario lo pide**. No se conoce la versión común, así que
+  `juntaListas()` solo suma: nunca quita nada de la lista actual.
 - Durante un arrastre `repinta()` no hace nada: cambiar el DOM cortaría el gesto.
 - Al mover entre listas se escribe primero el destino: si falla a medias queda repetida, no perdida.
 - El navegador puede pedir otra vez el permiso, y eso **exige un gesto del usuario**: al arrancar

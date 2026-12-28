@@ -50,6 +50,16 @@ function banda () {
       aquí se guarda en ella, en archivos Markdown.
       <button class="boton" data-banda="elegir">Elegir carpeta de listas</button></div>`
   }
+  if (CONFLICTOS.length) {
+    const c = CONFLICTOS[0]
+    const hay = !!listaDe(c.principal)
+    return `<div class="banda">«${esc(nombreLista(c.principal))}» se cambió en dos dispositivos a la vez y Syncthing guardó
+      una de las versiones aparte. ${hay
+        ? 'Al juntarlas se queda lo de las dos: algo que borraste puede volver a salir.'
+        : 'La lista ya no está en la carpeta, solo queda esa versión.'}${CONFLICTOS.length > 1 ? ` Hay ${CONFLICTOS.length} copias.` : ''}
+      <button class="boton" data-banda="juntar">${hay ? 'Juntar las dos' : 'Recuperar la lista'}</button>
+      <button class="boton" data-banda="apartar">${hay ? 'Quedarme con la actual' : 'No hace falta'}</button></div>`
+  }
   if (VIEJO) {
     const n = vivosDe(VIEJO, 'tasks').length
     return `<div class="banda">Las ${n} tarea(s) que tenías en la app todavía no están en tus listas. Se creará
@@ -75,9 +85,12 @@ function banda () {
 }
 
 function cableaBanda () {
+  const c = CONFLICTOS[0]
   const acciones = {
     elegir: async () => { await eligeCarpeta(); dibuja() },
     reconectar: () => sincroniza(true),
+    juntar: () => resuelveConflicto(c, true),
+    apartar: () => resuelveConflicto(c, false),
     migrar: pasaALista,
     descartar: descartaViejo,
     instalar: instala,

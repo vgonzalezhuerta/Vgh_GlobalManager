@@ -40,6 +40,8 @@ formato, hay que actualizar este documento en el mismo commit.
 - Lo apuntado deprisa va a `Entrada.md`, en la raíz de la carpeta.
 - Las listas borradas van a `.papelera/`, con punto para que MindMap no la enseñe. Hasta la v13 era `papelera/`: al abrir la
   app se pasa sola a la nueva.
+- Las copias `Lista.sync-conflict-….md` de Syncthing no son listas. Al juntarlas desde Hoy se añade lo que falte; una tarea hecha en
+  uno de los dos sitios queda hecha, y si un dato es distinto vale el de la lista. La copia pasa a `.papelera/`.
 - No se leen `papelera/`, `archived/`, `adjuntos/` ni lo que empieza por punto.
 
 ## Lo que se guarda en el dispositivo

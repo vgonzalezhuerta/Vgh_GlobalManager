@@ -9,6 +9,8 @@ let LISTAS = { nombre: '', leido: null, archivos: [] }
 // Lo apuntado sin la carpeta a mano (al compartir desde otra app no hay un toque con el que
 // pedir el permiso). Se vuelca en la Entrada en cuanto se puede.
 let PEND = []
+// Copias que ha dejado Syncthing: [{ ruta, principal }]. No son listas y no se leen como tales.
+let CONFLICTOS = []
 // Chrome falla si se abren dos selectores a la vez.
 let pickerBusy = false
 
@@ -84,6 +86,7 @@ async function olvidaCarpeta () {
     raiz = null
     dormida = false
     LISTAS = { nombre: '', leido: null, archivos: [] }
+    CONFLICTOS = []
     await idbDel('meta', 'notasRoot')
     await idbDel('meta', 'listas')
   })
@@ -116,18 +119,21 @@ const ordena = () => LISTAS.archivos.sort((a, b) => a.ruta.localeCompare(b.ruta,
 
 /* ---------- leer ---------- */
 
-async function recorre (dir, ruta, out) {
+async function recorre (dir, ruta, out, conflictos = []) {
   for await (const [nombre, h] of dir.entries()) {
     if (nombre.startsWith('.')) continue
     if (h.kind === 'directory') {
-      if (!FUERA.includes(nombre.toLowerCase())) await recorre(h, ruta + nombre + '/', out)
-    } else if (/\.md$/i.test(nombre)) out.push({ ruta: ruta + nombre, h })
+      if (!FUERA.includes(nombre.toLowerCase())) await recorre(h, ruta + nombre + '/', out, conflictos)
+    } else if (RE_CONFLICTO.test(nombre)) conflictos.push({ ruta: ruta + nombre, principal: ruta + nombre.replace(RE_CONFLICTO, '$1$2') })
+    else if (/\.md$/i.test(nombre)) out.push({ ruta: ruta + nombre, h })
   }
   return out
 }
 
 async function leeTodo () {
-  const fichas = await recorre(raiz, '', [])
+  const conflictos = []
+  const fichas = await recorre(raiz, '', [], conflictos)
+  CONFLICTOS = conflictos.sort((a, b) => a.ruta.localeCompare(b.ruta, 'es'))
   const antes = new Map(LISTAS.archivos.map(a => [a.ruta, a]))
   let fallos = 0
   const leidos = await enCola(fichas, CFG.MAX_PARALELO, async ({ ruta, h }) => {
@@ -348,6 +354,64 @@ async function borraLista (ruta) {
       repinta()
     }
   }
+}
+
+/* ---------- copias en conflicto ---------- */
+
+// Junta la copia con su lista, o solo la aparta. En los dos casos acaba en la papelera, y solo
+// se quita de su sitio cuando la lista está escrita y la copia comprobada.
+async function resuelveConflicto (c, juntar) {
+  const partes = c.ruta.split('/')
+  const nombre = partes.pop()
+  let dir, suyo, pap, distintos, nueva
+  const hechos = await guarda(async () => {
+    dir = await dirDe(partes)
+    try { suyo = await (await (await dir.getFileHandle(nombre)).getFile()).text() } catch (e) {
+      if (e.name === 'NotFoundError') throw new ListaCambiada('Esa copia ya no está: se habrá resuelto en otro dispositivo.')
+      throw e
+    }
+    nueva = juntar && !listaDe(c.principal)
+    if (juntar) {
+      await escribeLista(c.principal, disco => {
+        const r = juntaListas(disco, suyo)
+        distintos = r.distintos
+        return r.texto
+      }, 'si falta')
+    }
+    const d = await dirDe([PAPELERA, ...partes], true)
+    pap = { dir: d, n: await nombreLibreEn(d, nombre) }
+    await escribeBlob(d, pap.n, suyo)
+    if (await (await (await d.getFileHandle(pap.n)).getFile()).text() !== suyo) throw new Error('la copia de la papelera no ha quedado bien')
+    await dir.removeEntry(nombre)
+  })
+  if (!hechos) return
+  await sincroniza(false)
+  const lista = nombreLista(c.principal)
+  status(!juntar ? 'Copia apartada en la papelera.' : distintos
+    ? `«${lista}» juntada. En ${distintos} dato(s) distintos vale lo que ya tenía.` : `«${lista}» juntada.`, false, {
+    texto: 'Deshacer',
+    fn: async () => {
+      const ok = await guarda(async () => {
+        for (const h of hechos) {
+          await escribeLista(h.ruta, disco => {
+            if (disco !== h.despues) throw new ListaCambiada('La lista ha cambiado después y ya no se puede deshacer.')
+            return h.antes
+          })
+        }
+        await escribeBlob(dir, nombre, suyo)
+        if (nueva) {
+          await escribeLista(c.principal, disco => {
+            if (disco !== suyo) throw new ListaCambiada('La lista ha cambiado después y ya no se puede deshacer.')
+            return disco
+          })
+          await quitaArchivo(c.principal)
+        }
+        await pap.dir.removeEntry(pap.n)
+      })
+      await sincroniza(false)
+      if (ok) status('Deshecho.')
+    }
+  })
 }
 
 /* ---------- tareas encadenadas ---------- */

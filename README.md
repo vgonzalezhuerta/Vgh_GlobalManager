@@ -76,7 +76,11 @@ Google Drive se queda como estaba. Hazlo en un solo dispositivo si la carpeta es
 ### 4. Copias y otros dispositivos
 
 La app no sube las listas a ningún sitio. Para tenerlas en el PC y en el móvil, o una copia de
-seguridad, otro programa tiene que sincronizar o copiar esa carpeta.
+seguridad, otro programa tiene que sincronizar o copiar esa carpeta, por ejemplo Syncthing.
+
+Si cambias la misma lista en dos dispositivos antes de que se sincronicen, Syncthing guarda una de las
+versiones aparte. **Hoy** lo avisa: **Juntar las dos** añade a tu lista lo que le falte, y la copia pasa a
+`.papelera/`. Algo que borraste en uno de los dos puede volver a salir.
 
 ---
 
