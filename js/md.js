@@ -172,6 +172,18 @@ function meteLineas (texto, sec, antes, lineas) {
   return L.join('\n')
 }
 
+// Una línea suelta al principio de la nota, debajo de su título.
+function meteEnlace (texto, enlace) {
+  const { L, titulo, inicio, eol } = leeMd(texto)
+  const en = titulo ? titulo.linea + 1 : inicio
+  if (en === L.length && en) L[en - 1] = L[en - 1].replace(/\r$/, '') + eol
+  const nuevas = (en ? [eol] : []).concat(enlace + eol)
+  if (en === L.length) nuevas.push('')
+  else if (L[en].trim()) nuevas.push(eol)
+  L.splice(en, 0, ...nuevas)
+  return L.join('\n')
+}
+
 const insertaTarea = (texto, sec, d, hecha = false) =>
   meteLineas(texto, sec, null, montaTarea(d, '- [', hecha, ''))
 

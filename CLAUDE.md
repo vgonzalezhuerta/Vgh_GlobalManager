@@ -58,7 +58,8 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
 - **`app.js`** — pila de navegación, botón atrás, arranque y errores globales.
 - **`views/`** — `comun.js` (fila de tarea y caja de apuntar), `editor.js` (botones de Markdown, vista y diálogos), `home.js`, `listas.js` (índice, una
   lista, su texto, crear/renombrar/borrar listas y secciones), `arrastre.js` (mover tareas),
-  `tarea.js` (ficha y completar), `buscar.js`, `ajustes.js`.
+  `tarea.js` (ficha y completar), `buscar.js`, `ajustes.js`, `viaje.js` (la lista de un viaje de
+  Bitácoras), `revisar.js` (texto para una IA).
 
 ### Leer y escribir
 
@@ -91,6 +92,14 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
   Las pantallas con formulario ponen `sucia` en su entrada de `PILA`, y para salir de ellas se pasa por `puedeSalir()`.
 - MindMap se abre con `#abre=Nota#Sección` (`urlMindMap`). **Siempre tras la almohadilla**: en `?…` el nombre de la nota
   llegaría al servidor de GitHub.
+
+### Viajes y revisión con IA
+
+- Un viaje de Bitácoras tiene, como mucho, una lista, y lo único que las une es un enlace normal en la nota
+  (`…/#viaje=carpeta`). Decisión del usuario: que los enlaces sean lo más sencillos posible. No enlazar tarea a tarea.
+- Bitácoras abre esta app con `#viaje=carpeta&t=título`; no pasarlo a `?…`, que llegaría al servidor.
+- **Revisar con IA no envía nada**: prepara un texto que copia o comparte el usuario. Sin datos personales (decisión suya):
+  no llevar detalles ni historial, y pasar por `sinPersonales()` todo lo que se añada.
 
 ### Las otras apps
 

@@ -61,6 +61,7 @@ function sincronizaHistorial () {
 }
 
 window.addEventListener('popstate', () => {
+  if (location.hash.startsWith('#viaje=')) return    // no es «atrás»: lo atiende hashchange
   if (!entradaPuesta) return    // era la vuelta que hemos provocado nosotros
   entradaPuesta = false
   // Con un diálogo abierto, atrás cierra solo el diálogo.
@@ -209,6 +210,15 @@ async function arranca () {
   // Reconectar en silencio: si el navegador quiere confirmación, la banda de inicio
   // ofrece el botón, porque pedir el permiso exige un gesto del usuario.
   await sincroniza(false)
+  if (atiendeViaje()) muestraViaje()
+  addEventListener('hashchange', async () => {
+    if (!atiendeViaje()) return
+    history.replaceState({ gm: 1 }, '')
+    entradaPuesta = true
+    if (!puedeSalir()) { viajeP = null; return }
+    await sincroniza(false)
+    muestraViaje()
+  })
 
   // El acceso directo «Apuntar» enfoca aquí y no al pintar: el arranque vuelve a dibujar
   // después de mirar la carpeta y el foco se perdía en ese segundo repintado. Y va en un

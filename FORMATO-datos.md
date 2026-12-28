@@ -37,6 +37,8 @@ formato, hay que actualizar este documento en el mismo commit.
   apartado y texto; al cambiarla o moverla desde la app se corrigen los enlaces que la señalan. Si se cambia desde MindMap y
   no queda otra igual, la ficha avisa de que ya no está.
 - Un encabezado con sangría debajo de una tarea es parte de sus detalles, no un apartado.
+- La lista de un viaje de Bitácoras lleva `[Ver el viaje en Bitácoras](https://…/#viaje=carpeta)` debajo de su título. Si se borra
+  esa línea, la lista deja de ser del viaje.
 - Lo apuntado deprisa va a `Entrada.md`, en la raíz de la carpeta.
 - Las listas borradas van a `.papelera/`, con punto para que MindMap no la enseñe. Hasta la v13 era `papelera/`: al abrir la
   app se pasa sola a la nueva.

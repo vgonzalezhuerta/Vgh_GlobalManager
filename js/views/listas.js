@@ -15,7 +15,8 @@ registra('listas', () => {
     html += (c ? `<h2 class="sec">${esc(c)}</h2>` : '') + `<div class="tarjeta">${as.map(filaLista).join('')}</div>`
   }
   if (!LISTAS.archivos.length) html += '<div class="vacio"><strong>Todavía no hay listas</strong>Crea la primera.</div>'
-  pinta(html + '<div class="botones"><button class="boton principal" data-ir="formLista">Nueva lista</button></div>')
+  pinta(html + '<div class="botones"><button class="boton principal" data-ir="formLista">Nueva lista</button>' +
+    '<button class="boton" data-ir="revisar">Revisar con IA</button></div>')
   cableaBanda()
 })
 
@@ -70,14 +71,17 @@ registra('lista', ruta => {
         i = t.finPropio - 1
       } else {
         if (filas.length && L[i].trim()) cierra()
-        texto.push(L[i].replace(/\r$/, ''))
+        // El enlace al viaje ya es el botón de arriba.
+        if (L[i].trim().replace(RE_VIAJE, '') || !L[i].trim()) texto.push(L[i].replace(/\r$/, ''))
       }
     }
     cierra()
     return html
   }
 
-  let html = cajaApuntar('l-rapida', 'Añadir a ' + nombreLista(ruta) + '…')
+  const viaje = viajeDe(a.texto)
+  let html = viaje ? `<div class="botones" style="margin-top:0"><a class="boton" href="${esc(viaje.url)}" target="_blank" rel="noopener">🧭 Ver el viaje</a></div>` : ''
+  html += cajaApuntar('l-rapida', 'Añadir a ' + nombreLista(ruta) + '…')
   html += `<section data-sec="">${cuerpo(inicio, secciones.length ? secciones[0].linea : L.length)}</section>`
   secciones.forEach((s, i) => {
     const plegada = PLEGADAS.has(clavePlegada(ruta, s))

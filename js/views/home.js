@@ -87,8 +87,8 @@ function banda () {
 function cableaBanda () {
   const c = CONFLICTOS[0]
   const acciones = {
-    elegir: async () => { await eligeCarpeta(); dibuja() },
-    reconectar: () => sincroniza(true),
+    elegir: async () => { await eligeCarpeta(); dibuja(); muestraViaje() },
+    reconectar: async () => { await sincroniza(true); muestraViaje() },
     juntar: () => resuelveConflicto(c, true),
     apartar: () => resuelveConflicto(c, false),
     migrar: pasaALista,

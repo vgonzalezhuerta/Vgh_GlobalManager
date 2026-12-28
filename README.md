@@ -94,6 +94,11 @@ versiones aparte. **Hoy** lo avisa: **Juntar las dos** añade a tu lista lo que 
 - **Mover tareas** — arrástralas del asa ⠿ a otro sitio u otra sección. Suéltala en la franja de abajo
   para llevarla a otra lista.
 - **Buscar** — en tareas, detalles e historial de todas las listas.
+- **Viajes** — en Bitácoras, **✓ Tareas** abre aquí la lista de ese viaje, o la crea la primera vez. Desde la
+  lista, **Ver el viaje** vuelve a él.
+- **Revisar con IA** — en Listas. Prepara un texto con todo lo pendiente para pegarlo en Claude u otra IA. No
+  lleva los detalles y quita correos, teléfonos, enlaces y similares; los nombres de personas hay que
+  escribirlos en la casilla. La app no envía nada: lo copias tú, después de repasarlo.
 
 Al renombrar una lista se corrigen los enlaces `[[…]]` de las demás listas de la carpeta; si la enlazas
 desde notas de fuera, renómbrala en MindMap. Una lista borrada pasa a la subcarpeta `.papelera/`, que
