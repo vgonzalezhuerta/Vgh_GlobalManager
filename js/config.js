@@ -3,8 +3,7 @@
 const CFG = {
   ARCHIVO: 'global.json',
   SCHEMA: 1,
-  // Drive en Android sirve los archivos de uno en uno: con más lecturas simultáneas
-  // empiezan a caducar.
+  // Con muchas lecturas simultáneas, el acceso a archivos de Android empieza a caducar.
   MAX_PARALELO: 2
 }
 

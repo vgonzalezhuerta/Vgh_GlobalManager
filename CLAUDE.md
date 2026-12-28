@@ -1,7 +1,7 @@
 # GlobalManager — contexto del proyecto
 
 App instalable (PWA) para llevar tareas, mantenimientos, regalos y compras. Sin backend y
-sin build. Los datos van a una carpeta de Google Drive que elige el usuario, y los
+sin build. Los datos van a una carpeta que elige el usuario y que sincroniza Syncthing, y los
 recordatorios a su Google Calendar. **Sin claves de API ni proyecto de Google Cloud.**
 
 ## Restricciones que NO se pueden romper
@@ -20,20 +20,21 @@ ninguna:
    personal. Si algo parece necesitarlo, es que hay otro camino.
 5. **La carpeta se lee con la File System Access API** (`showDirectoryPicker`). No
    sustituir por subida de archivos ni por almacenamiento del navegador: el usuario quiere
-   sus archivos en su carpeta de Drive. `.gitignore` bloquea `global.json` y los `*.jpg`.
+   sus archivos en su carpeta. `.gitignore` bloquea `global.json` y los `*.jpg`.
 6. **Español en toda la interfaz**, incluidos los mensajes de error.
 
 ## Cómo están los datos
 
-La carpeta que elige el usuario dentro de su Google Drive:
+La carpeta que elige el usuario:
 
 ```
 <carpeta elegida>/
 ├─ global.json      todo el modelo: áreas, proyectos, módulos, personas y tareas
-└─ foto_*.jpg       una foto por archivo, referenciada por su nombre
+├─ foto_*.jpg       una foto por archivo, referenciada por su nombre
+└─ .papelera/       copias en conflicto ya fusionadas
 ```
 
-Quien sincroniza entre dispositivos es Google Drive. La app solo lee y escribe archivos.
+Quien sincroniza entre dispositivos es Syncthing (antes, Google Drive). La app solo lee y escribe archivos.
 
 El esquema completo está en `FORMATO-datos.md`; si se cambia el formato, actualizar ese
 documento en el mismo commit.
@@ -107,11 +108,16 @@ Se guarda primero en local; `SYNC.sucio` marca que hay algo pendiente y `SYNC.mt
 recuerda la fecha del archivo que leímos. `sincroniza()` lee `global.json`, y si cambió
 desde la última vez es que escribió el otro dispositivo: **fusiona registro a registro
 quedándose con el `updatedAt` mayor** antes de escribir. Solo escribe si el resultado
-difiere de lo que había, porque reescribir por reescribir hace que Drive vuelva a subir el
-archivo en todos los dispositivos.
+difiere de lo que había, porque reescribir por reescribir hace que el archivo vuelva a
+viajar a todos los dispositivos.
 
 Es lo máximo que se puede hacer sin servidor: si se edita la misma tarea en dos sitios sin
 sincronizar en medio, gana la última.
+
+Las copias `global.sync-conflict-*.json` de Syncthing se fusionan igual (`leeConflictos()`) y van a
+`.papelera/` **después** de escribir `global.json`, nunca antes. Una sincronización pedida mientras
+hay otra en marcha no se pierde: `otraVuelta` la repite, y `SYNC.sucio` se calcula comparando con lo
+que de verdad se escribió.
 
 ### El botón atrás
 

@@ -1,7 +1,7 @@
 {
   "name": "GlobalManager",
   "short_name": "GlobalManager",
-  "description": "Áreas, proyectos, módulos y tareas con recordatorios en Google Calendar y datos en Google Drive.",
+  "description": "Áreas, proyectos, módulos y tareas con recordatorios en Google Calendar y datos en una carpeta tuya.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "./",

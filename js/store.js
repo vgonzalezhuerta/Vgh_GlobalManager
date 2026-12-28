@@ -1,7 +1,7 @@
 'use strict'
 
 // El modelo entero vive en memoria y se persiste en IndexedDB tras cada cambio.
-// Drive es solo el punto de encuentro entre dispositivos: la app funciona sin él.
+// La carpeta es solo el punto de encuentro entre dispositivos: la app funciona sin él.
 const COLS = ['areas', 'projects', 'modules', 'people', 'tasks']
 
 const vacio = () => ({

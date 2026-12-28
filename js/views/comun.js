@@ -78,7 +78,7 @@ function conecta (cont) {
 // worker para avisar. Ninguna debe tumbar el guardado, que ya está hecho en el dispositivo.
 function trasCambio () {
   guardaResumenParaSW()
-  sincroniza(false)
+  sincroniza(false, false)
 }
 
 function pinta (html) {

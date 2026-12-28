@@ -75,7 +75,7 @@ function status (msg, error) {
 
 const limpiaStatus = () => { const el = $('#status'); if (el) el.className = 'status' }
 
-// Lanza las tareas de n en n. Drive se atraganta con más.
+// Lanza las tareas de n en n. El acceso a archivos de Android se atraganta con más.
 async function enCola (items, n, fn) {
   const salida = []
   let i = 0

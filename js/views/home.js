@@ -81,8 +81,8 @@ function banda () {
       ? `<div class="banda">El navegador necesita que confirmes otra vez el permiso sobre la
           carpeta. Es normal después de cerrar y abrir.
           <button class="boton" data-banda="reconectar">Reconectar la carpeta</button></div>`
-      : `<div class="banda">Los datos solo están en este dispositivo. Elige la carpeta de Google
-          Drive para compartirlos con el PC.
+      : `<div class="banda">Los datos solo están en este dispositivo. Elige la carpeta de
+          Syncthing para compartirlos con el PC.
           <button class="boton" data-banda="ajustes">Elegir carpeta</button></div>`
   }
   if (hayNueva) {

@@ -1,6 +1,6 @@
 # Formato de `global.json`
 
-Un solo archivo dentro de la carpeta de Google Drive que elige el usuario. Si se cambia el
+Un solo archivo dentro de la carpeta que elige el usuario. Si se cambia el
 formato, hay que actualizar este documento en el mismo commit.
 
 ```jsonc

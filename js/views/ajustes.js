@@ -17,9 +17,9 @@ registra('ajustes', () => {
       <button class="boton" id="a-sync">Guardar ahora</button>
     </div>
     ${hayCarpeta() ? '<div class="botones"><button class="boton peligro" id="a-olvidar">Olvidar la carpeta</button></div>' : ''}
-    <p class="pista">Elige la carpeta de Google Drive: en el móvil, la que monta el proveedor de
-      archivos del sistema; en Windows, la de Google Drive para escritorio. Quien sincroniza es
-      Drive, no la app. Usa la misma carpeta en los dos sitios.</p>
+    <p class="pista">Elige la carpeta que sincronizas con Syncthing, la misma en el móvil y en el PC.
+      Quien sincroniza es Syncthing, no la app. Si deja una copia en conflicto, la app la junta sola
+      y guarda la original en <code>.papelera</code>.</p>
 
     <h2 class="sec">Recordatorios</h2>
     <div class="dos">

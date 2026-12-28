@@ -1,4 +1,4 @@
-# Los datos nunca viven en el repositorio: están en Google Drive.
+# Los datos nunca viven en el repositorio: están en la carpeta del usuario.
 global.json
 *.jpg
 *.jpeg

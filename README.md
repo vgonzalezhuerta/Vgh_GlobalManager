@@ -2,7 +2,7 @@
 
 App instalable en el móvil para llevar tareas, mantenimientos, regalos y compras.
 Sin backend y sin build: es HTML, CSS y JavaScript servidos tal cual. Los datos viven en una
-carpeta de **tu** Google Drive y los recordatorios se crean en **tu** Google Calendar, sin
+carpeta **tuya**, sincronizada con Syncthing, y los recordatorios se crean en **tu** Google Calendar, sin
 claves de API ni proyecto de Google Cloud.
 
 Tres niveles de organización — **área → proyecto → módulo** — y las tareas pueden colgar
@@ -52,7 +52,7 @@ el JavaScript viejo con los archivos ya cambiados debajo.
 
 Si la app se queda atascada en una versión vieja, en la misma sección hay **Forzar recarga
 completa**: borra la copia guardada y el service worker y la descarga otra vez. **Tus datos
-no se tocan** — siguen en la carpeta de Drive y en el dispositivo.
+no se tocan** — siguen en tu carpeta y en el dispositivo.
 
 > Esto es el talón de Aquiles de cualquier PWA: si una versión sale con el service worker
 > mal configurado, la app instalada puede quedarse anclada a ella sin forma de salir desde
@@ -63,13 +63,10 @@ no se tocan** — siguen en la carpeta de Drive y en el dispositivo.
 
 ### 3. Elegir la carpeta
 
-**Ajustes → Elegir carpeta.** Elige una carpeta dentro de tu Google Drive:
+**Ajustes → Elegir carpeta.** Elige la carpeta que sincronizas con Syncthing.
 
-- **Android**: la carpeta de Drive que monta el proveedor de archivos del sistema.
-- **Windows**: la misma carpeta dentro de la unidad de Google Drive para escritorio.
-
-La app crea ahí un `global.json` y guarda las fotos al lado. **Quien sincroniza es Google
-Drive, no la app**: ella solo lee y escribe archivos en una carpeta. Es el mismo mecanismo
+La app crea ahí un `global.json` y guarda las fotos al lado. **Quien sincroniza es
+Syncthing, no la app**: ella solo lee y escribe archivos en una carpeta. Es el mismo mecanismo
 que ya usa Bitácora.
 
 Elige la **misma carpeta** en el móvil y en el PC y los dos verán lo mismo.
@@ -114,7 +111,7 @@ ya en la caja de captura.
 > Chrome genera— **al instalar la app, no al actualizarla**. Si la instalaste antes de que
 > existieran, el paquete instalado sigue sin ellos. Chrome acaba regenerándolo solo, pero
 > tarda un día o más; **desinstalar y volver a instalar** lo arregla al momento. Los datos no
-> se pierden: están en la carpeta de Drive y en el navegador, no en la app.
+> se pierden: están en tu carpeta y en el navegador, no en la app.
 >
 > El diagnóstico de Ajustes tiene dos líneas para comprobarlo: *Abierta como app instalada*
 > (si dice «pestaña del navegador», lo que tienes es un acceso directo antiguo de tipo
@@ -172,13 +169,14 @@ fotos incluidas.
 El `global.json` de la carpeta es el punto de encuentro. Al sincronizar se lee, se
 **fusiona** con lo local registro a registro quedándose con el más reciente, y se vuelve a
 escribir solo si el resultado difiere de lo que había —reescribir por reescribir haría que
-Drive volviese a subir el archivo en todos los dispositivos—. Los borrados dejan una marca
+el archivo volviese a viajar a todos los dispositivos—. Los borrados dejan una marca
 `deleted` en vez de desaparecer; si no, al fusionar volverían a aparecer.
 
 Lo que esto no cubre: si editas **la misma tarea** en el móvil y en el PC sin sincronizar
-en medio, gana la última guardada. Y si los dos escriben a la vez, Drive puede dejar una
-copia en conflicto en la carpeta. Sin servidor no hay forma de hacerlo mejor, y para una
-app personal el caso es raro.
+en medio, gana la última guardada. 
+Si los dos escriben a la vez, Syncthing deja una copia `global.sync-conflict-….json`. La app
+la fusiona con el mismo criterio al abrirse, al volver a ella o al pulsar *Guardar ahora*, y
+pasa la original a `.papelera/`.
 
 ---
 
