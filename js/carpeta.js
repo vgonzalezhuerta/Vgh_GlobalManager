@@ -69,17 +69,37 @@ async function eligeCarpeta () {
 }
 
 // `pedir` distingue el arranque (solo consulta) del toque del usuario (puede preguntar).
-async function reconecta (pedir) {
-  if (raiz) return true
+// Android puede retirar el permiso con la app abierta en segundo plano: se mira cada vez. Un toque
+// puede pedirlo por dos sitios a la vez (el primer toque y lo que se ha tocado): es un solo aviso.
+let pidiendo = null
+let ofrecido = false
+function reconecta (pedir) {
+  if (!pedir) return pidiendo || miraPermiso(false)
+  if (!pidiendo) pidiendo = miraPermiso(true).finally(() => { pidiendo = null })
+  return pidiendo
+}
+async function miraPermiso (pedir) {
   try {
-    const h = await idbGet('meta', 'notasRoot')
-    if (h && await permiso(h, pedir)) raiz = h
-    dormida = !!h && !raiz
+    const h = raiz || await idbGet('meta', 'notasRoot')
+    const si = !!h && await permiso(h, pedir)
+    if (raiz && !si) ofrecido = false
+    raiz = si ? h : null
+    dormida = !!h && !si
   } catch (e) {
     status('No se pudo recuperar la carpeta de listas: ' + e.message, true)
   }
   return !!raiz
 }
+
+// Pedir permiso exige un gesto, así que no se puede al cargar: se pide con el primer toque, sea
+// donde sea, y lo tocado hace además lo suyo. Si se rechaza no se insiste; queda el botón.
+document.addEventListener('click', ev => {
+  if (!dormida || ofrecido || pickerBusy) return
+  if (ev.target.closest('a[target], #a-carpeta, #ver')) return    // abren otra app u otro selector
+  ofrecido = true
+  if (ev.target.closest('#sync, [data-banda="reconectar"]')) return    // ya lo piden ellos
+  sincroniza(true).then(muestraViaje)
+}, true)
 
 async function olvidaCarpeta () {
   await enSerie(async () => {

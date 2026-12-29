@@ -66,7 +66,7 @@ no se tocan.**
 En **Hoy**, pulsa **Elegir carpeta de listas** y selecciona la misma que usas en MindMap.
 
 > De vez en cuando el navegador vuelve a pedir permiso sobre la carpeta —normal después de
-> cerrarlo y abrirlo—. La pantalla de inicio enseña un botón para reconectarla. Mientras, ves la
+> cerrarlo y abrirlo—. Sale el aviso con tu primer toque; si lo rechazas, queda un botón en Hoy para reconectarla. Mientras, ves la
 > última lectura, y lo que apuntes espera y se escribe al reconectar.
 
 **Si vienes de una versión anterior**, sale además **Pasarlas a mis listas**: crea una lista por

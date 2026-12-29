@@ -41,8 +41,8 @@ function fechaLarga () {
 // Una sola banda de aviso y por orden de importancia: sin carpeta no hay listas.
 function banda () {
   if (dormida) {
-    return `<div class="banda">El navegador necesita que confirmes otra vez el permiso sobre tu carpeta
-      de listas. Es normal después de cerrar y abrir. Mientras, ves la última lectura.
+    return `<div class="banda">Ves la última lectura. Toca donde quieras y acepta el permiso para ponerla al día:
+      el navegador lo vuelve a pedir después de cerrar la app.
       <button class="boton" data-banda="reconectar">Reconectar la carpeta</button></div>`
   }
   if (!hayCarpeta()) {

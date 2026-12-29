@@ -79,7 +79,7 @@ antes que las vistas**, porque cada vista se registra al cargarse llamando a `re
 - Durante un arrastre `repinta()` no hace nada: cambiar el DOM cortaría el gesto.
 - Al mover entre listas se escribe primero el destino: si falla a medias queda repetida, no perdida.
 - El navegador puede pedir otra vez el permiso, y eso **exige un gesto del usuario**: al arrancar
-  solo se consulta y reconectar es un botón. Mientras, se ve la copia, y lo apuntado o compartido
+  solo se consulta y se pide con el primer toque (si se rechaza, queda el botón). Mientras, se ve la copia, y lo apuntado o compartido
   espera en `PEND`. `pickerBusy` impide dos selectores a la vez (Chrome falla).
 - Las pantallas con formulario se registran como fijas (`registra(nombre, fn, true)`): `repinta()`
   no las toca, para no tragarse lo que se está escribiendo.
